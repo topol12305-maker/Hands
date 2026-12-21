@@ -3,228 +3,296 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>GazeHub Max v2</title>
+  <title>GazeHub Max v3</title>
   <style>
     :root {
-      --bg: #090c12; --panel: #121722; --card: #1a2232; --accent: #5b8cff;
-      --ok: #34d399; --warn: #fbbf24; --text: #eef2f7; --muted: #94a3b8;
+      --bg:#090c12; --panel:#121722; --card:#1a2232; --accent:#5b8cff;
+      --ok:#34d399; --warn:#fbbf24; --err:#f87171; --text:#eef2f7; --muted:#94a3b8;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     body {
-      margin: 0; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
-      background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif;
+      margin:0; min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto;
+      background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif;
     }
     header {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px;
-      background: var(--panel); border-bottom: 1px solid #253147;
+      display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px;
+      background:var(--panel); border-bottom:1px solid #253147;
     }
     input, select, button {
-      background: var(--card); color: var(--text); border: 1px solid #2e3d59;
-      border-radius: 12px; padding: 10px 12px; font-size: 14px; min-height: 42px;
+      background:var(--card); color:var(--text); border:1px solid #2e3d59;
+      border-radius:12px; padding:10px 12px; font-size:14px; min-height:42px;
     }
-    button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .toolbar { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: #1d273a; color: var(--muted); }
-    .pill.low { color: var(--warn); border: 1px solid rgba(251,191,36,.4); }
-    .pill.ok { color: var(--ok); border: 1px solid rgba(52,211,153,.35); }
+    button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .toolbar { grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .pill { font-size:12px; padding:5px 10px; border-radius:999px; background:#1d273a; color:var(--muted); }
+    .pill.ok { color:var(--ok); border:1px solid rgba(52,211,153,.4); }
+    .pill.warn { color:var(--warn); border:1px solid rgba(251,191,36,.45); }
+    .pill.err { color:var(--err); border:1px solid rgba(248,113,113,.45); }
 
-    .content { display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 10px; overflow: auto; }
-    .cards { display: grid; gap: 8px; max-height: 240px; overflow: auto; }
+    .layout { display:grid; grid-template-rows:auto 1fr; gap:10px; padding:10px; min-height:0; }
+    .cards { display:grid; gap:8px; max-height:220px; overflow:auto; -webkit-overflow-scrolling:touch; }
     .card {
-      padding: 12px; border-radius: 14px; background: var(--card);
-      border: 2px solid transparent; display: flex; justify-content: space-between; align-items: center;
+      padding:12px; border-radius:14px; background:var(--card); border:2px solid transparent;
+      display:flex; justify-content:space-between; align-items:center; cursor:pointer;
     }
-    .card.hover { border-color: var(--accent); }
-    .card small { color: var(--muted); }
+    .card.active { border-color:var(--ok); }
+    .card.hover { border-color:var(--accent); }
+    .card small { color:var(--muted); }
 
     .stage {
-      background: var(--panel); border: 1px solid #253147; border-radius: 16px;
-      padding: 16px; min-height: 180px; position: relative;
+      background:var(--panel); border:1px solid #253147; border-radius:16px;
+      padding:14px; min-height:220px; display:flex; flex-direction:column; gap:10px;
     }
-    iframe { width: 100%; height: 320px; border: 0; border-radius: 12px; display: none; background: #06080c; }
-    iframe.show { display: block; }
+    .stage-top { display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap; }
+    iframe { width:100%; height:340px; border:0; border-radius:12px; background:#06080c; display:none; }
+    iframe.show { display:block; }
+    .box { background:#0d121b; border:1px solid #253147; border-radius:12px; padding:14px; line-height:1.5; }
+    textarea {
+      width:100%; min-height:120px; border-radius:10px; padding:10px;
+      background:#121722; color:var(--text); border:1px solid #2e3d59; font-size:14px;
+    }
+
+    .cam-preview {
+      position:fixed; right:10px; top:120px; width:108px; height:144px; border-radius:12px;
+      overflow:hidden; border:2px solid #2e3d59; background:#05070b; z-index:40; display:none;
+    }
+    .cam-preview.show { display:block; }
+    .cam-preview video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
 
     .zones {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 8px;
-      background: var(--panel); border-top: 1px solid #253147; position: sticky; bottom: 0; z-index: 20;
+      display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:8px;
+      background:var(--panel); border-top:1px solid #253147; position:sticky; bottom:0; z-index:30;
     }
     .zone {
-      position: relative; overflow: hidden; padding: 12px 4px; text-align: center;
-      border-radius: 12px; background: var(--card); border: 2px solid #2e3d59; font-size: 13px; font-weight: 600;
+      padding:12px 4px; text-align:center; border-radius:12px; background:var(--card);
+      border:2px solid #2e3d59; font-size:13px; font-weight:600; cursor:pointer;
     }
-    .zone.hit { border-color: var(--ok); background: #103227; }
+    .zone.hit { border-color:var(--ok); background:#103227; }
 
-    /* Кольцо взгляда с прогрессом dwell */
     #gazeRing {
-      position: fixed; width: 44px; height: 44px; border-radius: 50%;
-      transform: translate(-50%, -50%); pointer-events: none; z-index: 9999; display: none;
-      background: conic-gradient(var(--ok) var(--p, 0deg), rgba(52,211,153,.18) 0deg);
-      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      position:fixed; width:44px; height:44px; border-radius:50%;
+      transform:translate(-50%,-50%); pointer-events:none; z-index:9999; display:none;
+      background:conic-gradient(var(--ok) var(--p,0deg), rgba(52,211,153,.18) 0deg);
+      -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask:radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
     }
-    /* Мягкая подсветка лица в темноте (вкл/выкл) */
     #darkBoost {
-      position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0;
-      background: radial-gradient(circle at 50% 18%, rgba(220,235,255,.16), transparent 62%);
-      transition: opacity .25s ease;
+      position:fixed; inset:0; pointer-events:none; z-index:10; opacity:0;
+      background:radial-gradient(circle at 50% 15%, rgba(230,240,255,.28), rgba(180,210,255,.08) 65%);
+      transition:opacity .25s ease;
     }
-    #darkBoost.on { opacity: 1; }
-    video { display: none; }
+    #darkBoost.on { opacity:1; }
   </style>
 </head>
 <body>
   <div id="darkBoost"></div>
   <div id="gazeRing"></div>
 
+  <div id="camPreview" class="cam-preview">
+    <video id="video" playsinline autoplay muted></video>
+  </div>
+
   <header>
-    <input id="q" placeholder="Поиск (1000+ карточек)..." />
+    <input id="q" placeholder="Поиск приложения..." />
     <select id="cat">
       <option value="all">Все категории</option>
-      <option value="ai">AI</option>
+      <option value="builtin">Встроенные (без багов)</option>
       <option value="media">Медиа</option>
       <option value="social">Чаты/соцсети</option>
       <option value="dev">Dev/Git</option>
       <option value="tools">Утилиты</option>
     </select>
     <select id="mode">
-      <option value="auto">Режим: Авто</option>
+      <option value="auto">Открытие: Авто</option>
+      <option value="builtin">Встроенный виджет</option>
       <option value="embed">Прямой iframe</option>
-      <option value="proxy">Через /proxy</option>
-      <option value="companion">Окно-компаньон</option>
+      <option value="external">Внешняя вкладка</option>
     </select>
     <select id="dwellMs">
       <option value="650">Dwell 650ms</option>
-      <option value="850" selected>Dwell 850ms</option>
-      <option value="1200">Dwell 1200ms</option>
+      <option value="900" selected>Dwell 900ms</option>
+      <option value="1300">Dwell 1300ms</option>
+      <option value="0">Dwell ВЫКЛ</option>
     </select>
     <div class="toolbar">
       <button id="camBtn">Камера</button>
-      <button id="boostBtn">Подсветка лица</button>
-      <button id="lockBtn">Защита от случайных: ВКЛ</button>
-      <span id="lightPill" class="pill">Свет: не проверен</span>
-      <span id="trackPill" class="pill">Ввод: курсор/тач</span>
+      <button id="boostBtn">Ночной свет</button>
+      <button id="previewBtn">Превью лица</button>
+      <span id="facePill" class="pill">Лицо: нет</span>
+      <span id="lightPill" class="pill">Свет: —</span>
+      <span id="enginePill" class="pill">Режим: тач/мышь</span>
     </div>
   </header>
 
-  <div class="content">
+  <div class="layout">
     <div id="cards" class="cards"></div>
     <div class="stage">
-      <iframe id="frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
-      <div id="info"></div>
+      <div class="stage-top">
+        <strong id="appTitle">Загрузка...</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="openExtBtn" type="button">Открыть на сайте</button>
+          <button id="tryFrameBtn" type="button">Проверить iframe</button>
+        </div>
+      </div>
+      <iframe id="frame" referrerpolicy="no-referrer"></iframe>
+      <div id="box" class="box"></div>
     </div>
   </div>
 
   <div class="zones">
     <div class="zone" data-act="prev">← Пред.</div>
-    <div class="zone" data-act="up">↑ Вверх</div>
-    <div class="zone" data-act="down">↓ Вниз</div>
+    <div class="zone" data-act="up">↑ Список</div>
+    <div class="zone" data-act="down">↓ Список</div>
     <div class="zone" data-act="mode">Режим</div>
     <div class="zone" data-act="next">След. →</div>
   </div>
 
-  <video id="video" playsinline muted></video>
-  <canvas id="luma" width="32" height="24" style="display:none"></canvas>
+  <canvas id="luma" width="48" height="36" style="display:none"></canvas>
 
   <script type="module">
-    const BASE = [
-      { name: "Wikipedia", cat: "tools", url: "https://ru.wikipedia.org/wiki/Заглавная_страница", mode: "embed" },
-      { name: "GitHub", cat: "dev", url: "https://github.com", mode: "companion" },
-      { name: "YouTube", cat: "media", url: "https://www.youtube.com", mode: "companion" },
-      { name: "Telegram Web", cat: "social", url: "https://web.telegram.org", mode: "companion" },
-      { name: "HuggingFace", cat: "ai", url: "https://huggingface.co", mode: "proxy" }
-    ];
-    const CATS = ["ai", "media", "social", "dev", "tools"];
-    const CATALOG = [
-      ...BASE,
-      ...Array.from({ length: 995 }, (_, i) => ({
-        name: `App Module #${i + 1}`, cat: CATS[i % CATS.length],
-        url: `https://example.org/module/${i + 1}`, mode: "local"
-      }))
+    const APPS = [
+      { id: "notes", name: "Быстрый блокнот (AI-черновик)", cat: "builtin", kind: "notes", url: "" },
+      { id: "timer", name: "Таймер фокуса и пауз", cat: "builtin", kind: "timer", url: "" },
+      { id: "rss", name: "Лента ссылок и закладок", cat: "builtin", kind: "bookmarks", url: "" },
+      { id: "wiki", name: "Wikipedia", cat: "tools", kind: "embed", url: "https://ru.wikipedia.org/wiki/Заглавная_страница" },
+      { id: "osm", name: "OpenStreetMap", cat: "tools", kind: "embed", url: "https://www.openstreetmap.org/export/embed.html" },
+      { id: "yt", name: "YouTube", cat: "media", kind: "external", url: "https://m.youtube.com" },
+      { id: "tg", name: "Telegram Web", cat: "social", kind: "external", url: "https://web.telegram.org" },
+      { id: "gh", name: "GitHub", cat: "dev", kind: "external", url: "https://github.com" },
+      { id: "hf", name: "Hugging Face", cat: "builtin", kind: "external", url: "https://huggingface.co" }
     ];
 
-    let cur = 0, antiAccidental = true, lastTrigger = 0, stream = null, rafId = null;
-    let dwellEl = null, dwellStart = 0, smooth = { x: null, y: null };
-    let headFallback = false, faceLandmarker = null;
+    let curId = APPS[0].id;
+    let stream = null, rafId = null, faceLandmarker = null;
+    let dwellTarget = null, dwellStart = 0, dwellCooldownUntil = 0;
+    let smooth = { x: null, y: null }, lastMotion = null;
+    let usingFace = false, lowLight = false;
 
     const cardsEl = document.getElementById("cards");
     const frameEl = document.getElementById("frame");
-    const infoEl = document.getElementById("info");
+    const boxEl = document.getElementById("box");
+    const titleEl = document.getElementById("appTitle");
     const ringEl = document.getElementById("gazeRing");
+    const facePill = document.getElementById("facePill");
     const lightPill = document.getElementById("lightPill");
-    const trackPill = document.getElementById("trackPill");
-    const dwellSelect = document.getElementById("dwellMs");
+    const enginePill = document.getElementById("enginePill");
+    const video = document.getElementById("video");
+    const previewEl = document.getElementById("camPreview");
 
-    function renderCards() {
+    function getFiltered() {
       const q = document.getElementById("q").value.trim().toLowerCase();
       const cat = document.getElementById("cat").value;
-      const list = CATALOG.filter(x => (cat === "all" || x.cat === cat) && (!q || x.name.toLowerCase().includes(q))).slice(0, 120);
+      return APPS.filter(a => (cat === "all" || a.cat === cat) && (!q || a.name.toLowerCase().includes(q)));
+    }
+
+    function renderCards() {
+      const list = getFiltered();
       cardsEl.innerHTML = "";
-      list.forEach(item => {
-        const idx = CATALOG.indexOf(item);
-        const row = document.createElement("div");
-        row.className = "card";
-        row.dataset.dwell = "app";
-        row.dataset.idx = idx;
-        row.innerHTML = `<div><strong>${item.name}</strong><br><small>${item.cat} · ${item.mode}</small></div><span>›</span>`;
-        row.onclick = () => openApp(idx);
-        cardsEl.appendChild(row);
-      });
-    }
-
-    function openApp(idx) {
-      cur = (idx + CATALOG.length) % CATALOG.length;
-      const app = CATALOG[cur];
-      const mode = document.getElementById("mode").value === "auto" ? app.mode : document.getElementById("mode").value;
-      if (mode === "companion") {
-        window.open(app.url, "gazehub_companion", "noopener");
-        frameEl.classList.remove("show");
-        infoEl.innerHTML = `<h3>${app.name}</h3><p>Открыто в окне-компаньоне. Управляйте зонами внизу.</p>`;
+      if (!list.length) {
+        cardsEl.innerHTML = `<div class="box">Ничего не найдено</div>`;
         return;
       }
-      if (mode === "local") {
-        frameEl.classList.remove("show");
-        infoEl.innerHTML = `<h3>${app.name}</h3><p>Локальный модуль (${app.cat}).</p>`;
-        return;
+      for (const app of list) {
+        const el = document.createElement("div");
+        el.className = "card" + (app.id === curId ? " active" : "");
+        el.dataset.dwell = "app";
+        el.dataset.appId = app.id;
+        el.innerHTML = `<div><strong>${app.name}</strong><br><small>${app.cat} · ${app.kind}</small></div><span>›</span>`;
+        el.onclick = () => selectApp(app.id);
+        cardsEl.appendChild(el);
       }
-      infoEl.innerHTML = "";
-      frameEl.classList.add("show");
-      frameEl.src = mode === "proxy" ? `/proxy?url=${encodeURIComponent(app.url)}` : app.url;
     }
 
-    function runAct(act) {
-      const now = performance.now();
-      if (antiAccidental && now - lastTrigger < 550) return;
-      lastTrigger = now;
-      if (act === "prev") openApp(cur - 1);
-      if (act === "next") openApp(cur + 1);
-      if (act === "down") window.scrollBy({ top: 280, behavior: "smooth" });
-      if (act === "up") window.scrollBy({ top: -280, behavior: "smooth" });
+    function renderBuiltin(app) {
+      frameEl.classList.remove("show");
+      frameEl.removeAttribute("src");
+      boxEl.style.display = "block";
+      if (app.kind === "notes") {
+        const saved = localStorage.getItem("gazehub_notes") || "";
+        boxEl.innerHTML = `<p>Сохраняется локально в браузере.</p><textarea id="noteArea" placeholder="Заметки...">${saved}</textarea>`;
+        document.getElementById("noteArea").oninput = e => localStorage.setItem("gazehub_notes", e.target.value);
+      } else if (app.kind === "timer") {
+        boxEl.innerHTML = `<p>Секундомер для тестов зон и пауз.</p><div id="tVal" style="font-size:28px;margin:8px 0;">00:00</div><button id="tBtn" type="button">Старт/Стоп</button>`;
+        let sec = 0, iv = null;
+        document.getElementById("tBtn").onclick = () => {
+          if (iv) { clearInterval(iv); iv = null; return; }
+          iv = setInterval(() => {
+            sec++;
+            const m = String(Math.floor(sec / 60)).padStart(2, "0");
+            const s = String(sec % 60).padStart(2, "0");
+            const node = document.getElementById("tVal");
+            if (node) node.textContent = `${m}:${s}`;
+          }, 1000);
+        };
+      } else {
+        boxEl.innerHTML = `
+          <p><strong>${app.name}</strong> — на GitHub Pages нет серверного прокси, поэтому крупные сайты безопаснее открывать во вкладке или проверять через «Проверить iframe».</p>
+          <p style="color:var(--muted);font-size:13px;">Совет: для управления взглядом в Safari лучше использовать крупные зоны снизу и 1 лицо в кадре.</p>
+        `;
+      }
+    }
+
+    function selectApp(id, forceIframe = false) {
+      const app = APPS.find(a => a.id === id) || APPS[0];
+      curId = app.id;
+      titleEl.textContent = app.name;
+      renderCards();
+
+      const mode = forceIframe ? "embed" : document.getElementById("mode").value;
+      const effective = mode === "auto" ? app.kind : mode;
+
+      if (effective === "embed" && app.url) {
+        boxEl.style.display = "none";
+        frameEl.classList.add("show");
+        frameEl.src = app.url;
+        return;
+      }
+      if (effective === "external" && app.url) {
+        renderBuiltin({ ...app, kind: "bookmarks" });
+        return;
+      }
+      renderBuiltin(app);
+    }
+
+    function runZone(act) {
+      const list = getFiltered();
+      if (!list.length) return;
+      const idx = Math.max(0, list.findIndex(a => a.id === curId));
+      if (act === "prev") selectApp(list[(idx - 1 + list.length) % list.length].id);
+      if (act === "next") selectApp(list[(idx + 1) % list.length].id);
+      if (act === "down") cardsEl.scrollBy({ top: 140, behavior: "smooth" });
+      if (act === "up") cardsEl.scrollBy({ top: -140, behavior: "smooth" });
       if (act === "mode") {
         const s = document.getElementById("mode");
         s.selectedIndex = (s.selectedIndex + 1) % s.options.length;
-        openApp(cur);
+        selectApp(curId);
       }
     }
 
     document.querySelectorAll(".zone").forEach(z => {
       z.dataset.dwell = "zone";
-      z.onclick = () => runAct(z.dataset.act);
+      z.onclick = () => runZone(z.dataset.act);
     });
 
     function feedPoint(x, y, now = performance.now()) {
-      smooth.x = smooth.x === null ? x : smooth.x + 0.28 * (x - smooth.x);
-      smooth.y = smooth.y === null ? y : smooth.y + 0.28 * (y - smooth.y);
+      smooth.x = smooth.x === null ? x : smooth.x + 0.3 * (x - smooth.x);
+      smooth.y = smooth.y === null ? y : smooth.y + 0.3 * (y - smooth.y);
 
       ringEl.style.display = "block";
       ringEl.style.left = smooth.x + "px";
       ringEl.style.top = smooth.y + "px";
 
+      const dwellMs = Number(document.getElementById("dwellMs").value);
       const target = document.elementFromPoint(smooth.x, smooth.y)?.closest("[data-dwell]");
       document.querySelectorAll(".card.hover").forEach(n => n.classList.remove("hover"));
       if (target?.classList.contains("card")) target.classList.add("hover");
 
-      if (target !== dwellEl) {
-        dwellEl = target;
+      if (!dwellMs || now < dwellCooldownUntil) {
+        ringEl.style.setProperty("--p", "0deg");
+        return;
+      }
+      if (target !== dwellTarget) {
+        dwellTarget = target;
         dwellStart = now;
         ringEl.style.setProperty("--p", "0deg");
         return;
@@ -233,35 +301,54 @@
         ringEl.style.setProperty("--p", "0deg");
         return;
       }
-      const dur = Number(dwellSelect.value);
-      const progress = Math.min(1, (now - dwellStart) / dur);
-      ringEl.style.setProperty("--p", `${progress * 360}deg`);
-
-      if (progress >= 1) {
-        dwellStart = now + 450; // пауза от дребезга
-        if (target.dataset.dwell === "app") openApp(Number(target.dataset.idx));
+      const p = Math.min(1, (now - dwellStart) / dwellMs);
+      ringEl.style.setProperty("--p", `${p * 360}deg`);
+      if (p >= 1) {
+        dwellCooldownUntil = now + 600;
+        dwellStart = now;
+        ringEl.style.setProperty("--p", "0deg");
+        if (target.dataset.dwell === "app") selectApp(target.dataset.appId);
         if (target.dataset.dwell === "zone") {
-          runAct(target.dataset.act);
+          runZone(target.dataset.act);
           target.classList.add("hit");
           setTimeout(() => target.classList.remove("hit"), 250);
         }
       }
     }
 
-    function estimateLuma(video) {
+    function measureLightAndMotion() {
       const c = document.getElementById("luma");
       const ctx = c.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, c.width, c.height);
-      const d = ctx.getImageData(0, 0, c.width, c.height).data;
-      let sum = 0;
-      for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      const img = ctx.getImageData(0, 0, c.width, c.height);
+      const d = img.data;
+      let sum = 0, mx = 0, my = 0, mCount = 0;
+
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          const i = (y * c.width + x) * 4;
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          sum += lum;
+          if (lastMotion) {
+            const diff = Math.abs(lum - lastMotion[i >> 2]);
+            if (diff > 18) { mx += x; my += y; mCount++; }
+          }
+        }
+      }
+      lastMotion = new Uint8Array(d.length >> 2);
+      for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+        lastMotion[k] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      }
+
       const avg = sum / (d.length / 4);
-      headFallback = avg < 32;
-      lightPill.textContent = headFallback ? `Темно (${avg.toFixed(0)}): Head/Zone` : `Свет норм (${avg.toFixed(0)})`;
-      lightPill.className = `pill ${headFallback ? "low" : "ok"}`;
+      lowLight = avg < 35;
+      lightPill.textContent = `Свет: ${avg.toFixed(0)}${lowLight ? " (темно)" : ""}`;
+      lightPill.className = `pill ${lowLight ? "warn" : "ok"}`;
+
+      return mCount > 25 ? { x: 1 - mx / mCount / c.width, y: my / mCount / c.height } : null;
     }
 
-    async function initMediaPipe() {
+    async function tryInitMediaPipe() {
       try {
         const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
         const fileset = await vision.FilesetResolver.forVisionTasks(
@@ -270,77 +357,114 @@
         faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
           baseOptions: {
             modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-            delegate: "GPU"
+            delegate: "CPU"
           },
           runningMode: "VIDEO",
           numFaces: 1
         });
-        trackPill.textContent = "Ввод: MediaPipe";
+        usingFace = true;
+        enginePill.textContent = "Режим: MediaPipe CPU";
+        enginePill.className = "pill ok";
       } catch {
-        trackPill.textContent = "Ввод: fallback (тач/мышь)";
+        usingFace = false;
+        enginePill.textContent = "Режим: Motion fallback";
+        enginePill.className = "pill warn";
       }
     }
 
-    async function loopCamera() {
-      const video = document.getElementById("video");
+    let lastDetect = 0;
+    async function loop() {
       if (!stream) return;
-      estimateLuma(video);
+      const now = performance.now();
+      const motionPt = measureLightAndMotion();
 
-      if (faceLandmarker && video.readyState >= 2) {
-        const res = faceLandmarker.detectForVideo(video, performance.now());
-        const lm = res.faceLandmarks?.[0];
-        if (lm) {
-          // В темноте опираемся на переносицу (168), при свете — смещаем радужкой (468/473)
-          const nose = lm[168];
-          const irisL = lm[468], irisR = lm[473];
-          const gx = headFallback || !irisL || !irisR ? (1 - nose.x) : (1 - (irisL.x + irisR.x) / 2);
-          const gy = headFallback || !irisL || !irisR ? nose.y : (irisL.y + irisR.y) / 2;
-          feedPoint(
-            Math.max(8, Math.min(innerWidth - 8, (gx - 0.5) * 2.2 * innerWidth + innerWidth / 2)),
-            Math.max(8, Math.min(innerHeight - 8, (gy - 0.5) * 2.2 * innerHeight + innerHeight / 2))
-          );
+      if (faceLandmarker && video.readyState >= 2 && now - lastDetect > 90) {
+        lastDetect = now;
+        try {
+          const res = faceLandmarker.detectForVideo(video, now);
+          const lm = res.faceLandmarks?.[0];
+          if (lm) {
+            facePill.textContent = "Лицо: найдено";
+            facePill.className = "pill ok";
+            const nose = lm[168];
+            const irisL = lm[468], irisR = lm[473];
+            const useIris = !lowLight && irisL && irisR;
+            const nx = useIris ? (1 - (irisL.x + irisR.x) / 2) : (1 - nose.x);
+            const ny = useIris ? (irisL.y + irisR.y) / 2 : nose.y;
+            feedPoint(
+              Math.max(12, Math.min(innerWidth - 12, (nx - 0.5) * 2.4 * innerWidth + innerWidth / 2)),
+              Math.max(12, Math.min(innerHeight - 12, (ny - 0.5) * 2.2 * innerHeight + innerHeight / 2)),
+              now
+            );
+          } else {
+            facePill.textContent = lowLight ? "Лицо: темно" : "Лицо: не видно";
+            facePill.className = "pill err";
+            if (motionPt) feedPoint(motionPt.x * innerWidth, motionPt.y * innerHeight, now);
+          }
+        } catch {
+          facePill.textContent = "Лицо: ошибка ML";
+          facePill.className = "pill err";
         }
+      } else if (!usingFace && motionPt) {
+        facePill.textContent = "Движение: есть";
+        facePill.className = "pill warn";
+        feedPoint(motionPt.x * innerWidth, motionPt.y * innerHeight, now);
       }
-      rafId = requestAnimationFrame(loopCamera);
+      rafId = requestAnimationFrame(loop);
     }
 
     document.getElementById("camBtn").onclick = async (e) => {
-      const video = document.getElementById("video");
       if (stream) {
         cancelAnimationFrame(rafId);
         stream.getTracks().forEach(t => t.stop());
         stream = null;
+        lastMotion = null;
         e.target.classList.remove("on");
+        previewEl.classList.remove("show");
         ringEl.style.display = "none";
+        facePill.textContent = "Лицо: выкл";
+        facePill.className = "pill";
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
         video.srcObject = stream;
         await video.play();
         e.target.classList.add("on");
-        await initMediaPipe();
-        loopCamera();
-      } catch {
-        trackPill.textContent = "Камера недоступна (нужен HTTPS)";
+        previewEl.classList.add("show");
+        await tryInitMediaPipe();
+        loop();
+      } catch (err) {
+        facePill.textContent = "Камера: нет доступа";
+        facePill.className = "pill err";
+        boxEl.innerHTML = `<strong>Не удалось открыть камеру:</strong> ${err?.message || "проверьте HTTPS и разрешения Safari"}`;
       }
     };
 
-    document.getElementById("boostBtn").onclick = (e) => {
+    document.getElementById("boostBtn").onclick = e => {
       document.getElementById("darkBoost").classList.toggle("on");
       e.target.classList.toggle("on");
     };
-    document.getElementById("lockBtn").onclick = (e) => {
-      antiAccidental = !antiAccidental;
-      e.target.textContent = `Защита от случайных: ${antiAccidental ? "ВКЛ" : "ВЫКЛ"}`;
+    document.getElementById("previewBtn").onclick = e => {
+      previewEl.classList.toggle("show");
+      e.target.classList.toggle("on");
     };
+    document.getElementById("openExtBtn").onclick = () => {
+      const app = APPS.find(a => a.id === curId);
+      if (app?.url) window.open(app.url, "_blank", "noopener,noreferrer");
+    };
+    document.getElementById("tryFrameBtn").onclick = () => selectApp(curId, true);
+
     window.addEventListener("pointermove", e => { if (!stream) feedPoint(e.clientX, e.clientY); });
     document.getElementById("q").oninput = renderCards;
     document.getElementById("cat").onchange = renderCards;
-    document.getElementById("mode").onchange = () => openApp(cur);
+    document.getElementById("mode").onchange = () => selectApp(curId);
 
     renderCards();
-    openApp(1); // GitHub
+    selectApp(APPS[0].id);
   </script>
 </body>
 </html>
