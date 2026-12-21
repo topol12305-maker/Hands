@@ -1,346 +1,244 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Holo Flashlight</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GazeHub Max</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      background: #000;
-      overflow: hidden;
-      height: 100vh;
-      width: 100vw;
-      touch-action: none;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-    #start-screen {
-      position: fixed; inset: 0;
-      background: #050505;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      z-index: 1000; gap: 20px; color: #67e8f9;
-    }
-    #start-screen h1 { font-size: 22px; letter-spacing: 3px; }
-    #start-btn {
-      padding: 16px 36px; font-size: 16px;
-      background: transparent; border: 1px solid #67e8f9;
-      color: #67e8f9; border-radius: 12px;
-    }
-    #status-text { font-size: 13px; opacity: 0.7; text-align: center; max-width: 260px; }
-
-    #app { display: none; position: relative; width: 100vw; height: 100vh; }
-
-    video {
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      object-fit: cover; z-index: 1;
-    }
-
-    #flashlight {
-      position: absolute; inset: 0; z-index: 5;
-      background: radial-gradient(
-        circle 230px at 50% 70%,
-        transparent 0%,
-        transparent 50%,
-        rgba(0,0,0,0.72) 72%,
-        rgba(0,0,0,0.9) 100%
-      );
-      pointer-events: none;
-    }
-
-    #text-bar {
-      position: absolute; top: 16px; left: 12px; right: 70px;
-      min-height: 52px;
-      background: rgba(0,15,25,0.75);
-      border: 1px solid rgba(103,232,249,0.45);
-      border-radius: 14px;
-      padding: 12px 14px;
-      color: white; font-size: 18px;
-      backdrop-filter: blur(8px);
-      z-index: 30;
-      word-break: break-word;
-    }
-
-    #switch-cam {
-      position: absolute; top: 16px; right: 12px;
-      width: 48px; height: 48px;
-      border-radius: 50%;
-      background: rgba(0,20,30,0.7);
-      border: 1px solid rgba(103,232,249,0.5);
-      color: #67e8f9;
-      font-size: 20px;
-      z-index: 30;
-      display: flex; align-items: center; justify-content: center;
-    }
-
-    #keyboard {
-      position: absolute; bottom: 36px; left: 50%;
-      transform: translateX(-50%);
-      width: 95%; max-width: 380px;
-      z-index: 20;
-      display: flex; flex-direction: column; gap: 6px;
-    }
-
-    .row { display: flex; justify-content: center; gap: 5px; }
-
-    .key {
-      height: 48px; min-width: 28px; flex: 1; max-width: 38px;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 10px; font-size: 15px; color: #e0f2fe;
-      background: rgba(0,40,55,0.6);
-      border: 1px solid rgba(103,232,249,0.5);
-      backdrop-filter: blur(5px);
-      transition: 0.1s;
-    }
-    .key.wide { max-width: 66px; flex: 1.5; }
-    .key.space { max-width: 150px; flex: 3; }
-
-    .key.hover {
-      background: rgba(34,211,238,0.45);
-      border-color: #22d3ee;
-      box-shadow: 0 0 16px rgba(34,211,238,0.6);
-    }
-    .key.pressed {
-      background: rgba(34,211,238,0.8);
-      transform: scale(0.93);
-      box-shadow: 0 0 24px #22d3ee;
-    }
-
-    #finger {
-      position: absolute;
-      width: 26px; height: 26px;
-      border-radius: 50%;
-      border: 2px solid #22d3ee;
-      background: rgba(34,211,238,0.4);
-      box-shadow: 0 0 16px #22d3ee;
-      transform: translate(-50%, -50%);
-      z-index: 50;
-      pointer-events: none;
-      display: none;
-    }
-
-    #hint {
-      position: absolute; bottom: 8px; left: 0; right: 0;
-      text-align: center; font-size: 12px;
-      color: rgba(255,255,255,0.55); z-index: 30;
-    }
+    :root { --bg:#0b0e14; --panel:#131822; --card:#1b2230; --accent:#5b8cff; --ok:#34d399; --text:#eef2f7; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; height:100dvh; display:grid; grid-template-rows:auto 1fr; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; overflow:hidden; }
+    header { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px; background:var(--panel); border-bottom:1px solid #263146; }
+    input, select, button { background:var(--card); color:var(--text); border:1px solid #2e3b54; border-radius:10px; padding:8px 12px; font-size:14px; }
+    button { cursor:pointer; }
+    button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .wrap { display:grid; grid-template-columns:320px 1fr; min-height:0; }
+    @media (max-width:860px) { .wrap { grid-template-columns:1fr; grid-template-rows:220px 1fr; } }
+    aside { background:var(--panel); border-right:1px solid #263146; padding:10px; overflow:auto; display:grid; gap:8px; }
+    .card { padding:10px; border-radius:12px; background:var(--card); border:2px solid transparent; cursor:pointer; }
+    .card.hover { border-color:var(--accent); }
+    .card small { display:block; color:var(--muted); margin-top:4px; }
+    main { display:grid; grid-template-rows:1fr auto; min-height:0; position:relative; }
+    .viewport { position:relative; width:100%; height:100%; background:#07090d; }
+    iframe { width:100%; height:100%; border:0; display:none; }
+    iframe.show { display:block; }
+    .panel-msg { padding:24px; max-width:680px; line-height:1.55; }
+    .zones { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; padding:8px; background:var(--panel); border-top:1px solid #263146; }
+    .zone { padding:14px 6px; text-align:center; border-radius:12px; background:var(--card); border:2px solid #2e3b54; font-weight:600; user-select:none; }
+    .zone.hit { border-color:var(--ok); background:#113127; }
+    #gazeDot { position:fixed; width:24px; height:24px; border-radius:50%; border:3px solid var(--ok); transform:translate(-50%,-50%); pointer-events:none; z-index:9999; display:none; }
+    #calib { position:fixed; inset:0; background:rgba(7,9,13,.92); display:none; z-index:9998; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
+    .pt { position:fixed; width:28px; height:28px; border-radius:50%; background:var(--accent); border:3px solid #fff; transform:translate(-50%,-50%); }
+    video { display:none; }
   </style>
 </head>
 <body>
-  <div id="start-screen">
-    <h1>HOLO FLASHLIGHT</h1>
-    <button id="start-btn">ВКЛЮЧИТЬ ФОНАРИК</button>
-    <div id="status-text">Задняя камера по умолчанию.<br>Палец на клавишу + щипок</div>
+  <header>
+    <input id="q" placeholder="Поиск (1000+ карточек)..." />
+    <select id="cat">
+      <option value="all">Все категории</option>
+      <option value="ai">AI</option>
+      <option value="media">Медиа</option>
+      <option value="social">Чаты/соцсети</option>
+      <option value="dev">Dev/Git</option>
+      <option value="tools">Утилиты</option>
+    </select>
+    <select id="mode">
+      <option value="auto">Режим: Авто</option>
+      <option value="embed">Режим: Прямой iframe</option>
+      <option value="proxy">Режим: Через /proxy</option>
+      <option value="companion">Режим: Окно-компаньон</option>
+    </select>
+    <button id="camBtn">Камера</button>
+    <button id="calibBtn">Калибровка (5 точек)</button>
+    <button id="dwellBtn" class="on">Dwell 850ms</button>
+    <span id="meta" style="color:var(--muted);font-size:13px;"></span>
+  </header>
+
+  <div class="wrap">
+    <aside id="list"></aside>
+    <main>
+      <div class="viewport">
+        <iframe id="frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        <div id="msg" class="panel-msg"></div>
+      </div>
+      <div class="zones">
+        <div class="zone" data-act="prev">← Пред.</div>
+        <div class="zone" data-act="up">↑ Вверх</div>
+        <div class="zone" data-act="down">↓ Вниз</div>
+        <div class="zone" data-act="mode">Режим</div>
+        <div class="zone" data-act="next">След. →</div>
+      </div>
+    </main>
   </div>
 
-  <div id="app">
-    <video id="video" playsinline></video>
-    <div id="flashlight"></div>
-
-    <div id="text-bar"></div>
-    <button id="switch-cam">🔄</button>
-
-    <div id="keyboard"></div>
-    <div id="finger"></div>
-    <div id="hint">Палец на клавишу + щипок</div>
+  <div id="calib">
+    <div id="calibText">Смотрите на точку и тапните/нажмите Пробел (5/5)</div>
+    <button id="cancelCalib">Отмена</button>
+    <div class="pt" id="calibPt"></div>
   </div>
 
-  <script type="module">
-    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+  <div id="gazeDot"></div>
+  <video id="video" playsinline muted></video>
 
-    const startScreen = document.getElementById("start-screen");
-    const startBtn = document.getElementById("start-btn");
-    const statusText = document.getElementById("status-text");
-    const app = document.getElementById("app");
-    const video = document.getElementById("video");
-    const textBar = document.getElementById("text-bar");
-    const keyboard = document.getElementById("keyboard");
-    const finger = document.getElementById("finger");
-    const switchCamBtn = document.getElementById("switch-cam");
-
-    let handLandmarker = null;
-    let lastVideoTime = -1;
-    let lastPressedKey = null;
-    let pressCooldown = 0;
-    let currentFacing = "environment"; // задняя камера по умолчанию
-    let currentStream = null;
-
-    const rows = [
-      ["Й","Ц","У","К","Е","Н","Г","Ш","Щ","З","Х"],
-      ["Ф","Ы","В","А","П","Р","О","Л","Д","Ж","Э"],
-      ["Я","Ч","С","М","И","Т","Ь","Б","Ю","⌫"],
-      ["␣"]
+  <script>
+    const BASE = [
+      { name: "Wikipedia", cat: "tools", url: "https://ru.wikipedia.org/wiki/Заглавная_страница", mode: "embed" },
+      { name: "GitHub", cat: "dev", url: "https://github.com", mode: "companion" },
+      { name: "YouTube", cat: "media", url: "https://www.youtube.com", mode: "companion" },
+      { name: "Telegram Web", cat: "social", url: "https://web.telegram.org", mode: "companion" },
+      { name: "HuggingFace", cat: "ai", url: "https://huggingface.co", mode: "proxy" }
+    ];
+    const CATS = ["ai", "media", "social", "dev", "tools"];
+    // Генератор на 1000 карточек для проверки масштаба библиотеки
+    const CATALOG = [
+      ...BASE,
+      ...Array.from({ length: 995 }, (_, i) => ({
+        name: `App Module #${i + 1}`,
+        cat: CATS[i % CATS.length],
+        url: `https://example.org/module/${i + 1}`,
+        mode: "local"
+      }))
     ];
 
-    function buildKeyboard() {
-      keyboard.innerHTML = "";
-      rows.forEach(row => {
-        const rowEl = document.createElement("div");
-        rowEl.className = "row";
-        row.forEach(k => {
-          const key = document.createElement("div");
-          key.className = "key";
-          if (k === "␣") key.classList.add("space");
-          if (k === "⌫") key.classList.add("wide");
-          key.textContent = k === "␣" ? "пробел" : k;
-          key.dataset.key = k;
-          rowEl.appendChild(key);
-        });
-        keyboard.appendChild(rowEl);
-      });
-    }
-    buildKeyboard();
+    let cur = 0, dwellOn = true, timer = null, lastEl = null, companionWin = null;
+    let smooth = { x: null, y: null };
+    const alpha = 0.25; // EMA-сглаживание
 
-    function getKeyUnderFinger(x, y) {
-      const keys = document.querySelectorAll(".key");
-      for (let key of keys) {
-        const rect = key.getBoundingClientRect();
-        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-          return key;
-        }
-      }
-      return null;
+    const listEl = document.getElementById("list");
+    const frameEl = document.getElementById("frame");
+    const msgEl = document.getElementById("msg");
+    const qEl = document.getElementById("q");
+    const catEl = document.getElementById("cat");
+    const modeEl = document.getElementById("mode");
+    const metaEl = document.getElementById("meta");
+    const dotEl = document.getElementById("gazeDot");
+
+    function filtered() {
+      const q = qEl.value.trim().toLowerCase();
+      const c = catEl.value;
+      return CATALOG.filter(x => (c === "all" || x.cat === c) && (!q || x.name.toLowerCase().includes(q)));
     }
 
-    function typeKey(keyChar) {
-      if (keyChar === "⌫") {
-        textBar.textContent = textBar.textContent.slice(0, -1);
-      } else if (keyChar === "␣") {
-        textBar.textContent += " ";
-      } else {
-        textBar.textContent += keyChar;
-      }
-    }
-
-    async function startCamera(facing) {
-      if (currentStream) {
-        currentStream.getTracks().forEach(track => track.stop());
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: facing,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      });
-
-      currentStream = stream;
-      video.srcObject = stream;
-      await video.play();
-
-      // Зеркалим только фронтальную
-      video.style.transform = facing === "user" ? "scaleX(-1)" : "none";
-    }
-
-    async function init() {
-      statusText.textContent = "Загрузка модели...";
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-
-      handLandmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 1
+    function renderList() {
+      const items = filtered().slice(0, 250); // рендер-окно для плавности
+      metaEl.textContent = `В каталоге: ${CATALOG.length} (показано ${items.length})`;
+      listEl.innerHTML = "";
+      items.forEach(item => {
+        const idx = CATALOG.indexOf(item);
+        const d = document.createElement("div");
+        d.className = "card";
+        d.dataset.dwell = "app";
+        d.dataset.idx = idx;
+        d.innerHTML = `<strong>${item.name}</strong><small>${item.cat} · ${item.mode}</small>`;
+        d.onclick = () => openApp(idx);
+        listEl.appendChild(d);
       });
     }
 
-    function distance(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    }
+    function openApp(idx) {
+      cur = (idx + CATALOG.length) % CATALOG.length;
+      const app = CATALOG[cur];
+      const chosen = modeEl.value === "auto" ? app.mode : modeEl.value;
 
-    async function predict() {
-      if (!handLandmarker || video.readyState < 2) {
-        requestAnimationFrame(predict);
+      if (chosen === "local") {
+        frameEl.classList.remove("show");
+        msgEl.style.display = "block";
+        msgEl.innerHTML = `<h3>${app.name}</h3><p>Локальный слот библиотеки (${app.cat}). Подключите свой JSON-каталог с реальными URL или мини-виджетами.</p>`;
         return;
       }
-
-      const now = performance.now();
-      if (video.currentTime !== lastVideoTime) {
-        lastVideoTime = video.currentTime;
-        const results = handLandmarker.detectForVideo(video, now);
-
-        document.querySelectorAll(".key").forEach(k => {
-          k.classList.remove("hover", "pressed");
-        });
-
-        if (results.landmarks && results.landmarks.length > 0) {
-          const lm = results.landmarks[0];
-          const indexTip = lm[8];
-
-          // Учитываем зеркалирование
-          let x = indexTip.x * innerWidth;
-          if (currentFacing === "user") {
-            x = (1 - indexTip.x) * innerWidth;
-          }
-          const y = indexTip.y * innerHeight;
-
-          finger.style.display = "block";
-          finger.style.left = x + "px";
-          finger.style.top = y + "px";
-
-          const keyEl = getKeyUnderFinger(x, y);
-
-          if (keyEl) {
-            keyEl.classList.add("hover");
-
-            const handSize = distance(lm[0], lm[9]) || 0.2;
-            const pinch = distance(lm[4], lm[8]) / handSize;
-
-            // Более мягкий порог щипка
-            if (pinch < 0.42 && pressCooldown <= 0) {
-              keyEl.classList.add("pressed");
-              const char = keyEl.dataset.key;
-              if (char !== lastPressedKey) {
-                typeKey(char);
-                lastPressedKey = char;
-                pressCooldown = 16;
-              }
-            } else if (pinch >= 0.5) {
-              lastPressedKey = null;
-            }
-          } else {
-            lastPressedKey = null;
-          }
-        } else {
-          finger.style.display = "none";
-          lastPressedKey = null;
-        }
-
-        if (pressCooldown > 0) pressCooldown--;
+      if (chosen === "companion") {
+        companionWin = window.open(app.url, "gazehub_companion", "noopener");
+        frameEl.classList.remove("show");
+        msgEl.style.display = "block";
+        msgEl.innerHTML = `<h3>${app.name}</h3><p>Сервис часто блокирует встраивание в iframe — открыт в отдельном окне/вкладке компаньоне. Управление зонами остаётся здесь.</p>`;
+        return;
       }
-
-      requestAnimationFrame(predict);
+      msgEl.style.display = "none";
+      frameEl.classList.add("show");
+      frameEl.src = chosen === "proxy" ? `/proxy?url=${encodeURIComponent(app.url)}` : app.url;
     }
 
-    switchCamBtn.onclick = async () => {
-      currentFacing = currentFacing === "environment" ? "user" : "environment";
-      await startCamera(currentFacing);
-    };
-
-    startBtn.onclick = async () => {
-      startBtn.disabled = true;
-      startBtn.textContent = "ЗАГРУЗКА...";
-
-      try {
-        await init();
-        await startCamera("environment"); // сразу задняя камера
-
-        startScreen.style.display = "none";
-        app.style.display = "block";
-        predict();
-      } catch (err) {
-        statusText.textContent = "Ошибка: " + err.message;
-        startBtn.disabled = false;
-        startBtn.textContent = "ЕЩЁ РАЗ";
+    function doAct(act) {
+      if (act === "prev") openApp(cur - 1);
+      if (act === "next") openApp(cur + 1);
+      if (act === "down") window.scrollBy({ top: 260, behavior: "smooth" });
+      if (act === "up") window.scrollBy({ top: -260, behavior: "smooth" });
+      if (act === "mode") {
+        const opts = [...modeEl.options];
+        modeEl.selectedIndex = (modeEl.selectedIndex + 1) % opts.length;
+        openApp(cur);
       }
+    }
+
+    document.querySelectorAll(".zone").forEach(z => {
+      z.dataset.dwell = "zone";
+      z.onclick = () => doAct(z.dataset.act);
+    });
+
+    function onPointer(rawX, rawY) {
+      smooth.x = smooth.x === null ? rawX : smooth.x + alpha * (rawX - smooth.x);
+      smooth.y = smooth.y === null ? rawY : smooth.y + alpha * (rawY - smooth.y);
+      dotEl.style.display = "block";
+      dotEl.style.left = smooth.x + "px";
+      dotEl.style.top = smooth.y + "px";
+
+      const el = document.elementFromPoint(smooth.x, smooth.y)?.closest("[data-dwell]");
+      document.querySelectorAll(".card.hover").forEach(n => n.classList.remove("hover"));
+      if (el?.classList.contains("card")) el.classList.add("hover");
+
+      if (!dwellOn || el === lastEl) return;
+      clearTimeout(timer);
+      lastEl = el;
+      if (!el) return;
+      timer = setTimeout(() => {
+        if (el.dataset.dwell === "app") openApp(Number(el.dataset.idx));
+        if (el.dataset.dwell === "zone") {
+          doAct(el.dataset.act);
+          el.classList.add("hit");
+          setTimeout(() => el.classList.remove("hit"), 250);
+        }
+      }, 850);
+    }
+
+    window.addEventListener("pointermove", e => onPointer(e.clientX, e.clientY));
+    qEl.oninput = catEl.onchange = renderList;
+    modeEl.onchange = () => openApp(cur);
+    document.getElementById("dwellBtn").onclick = e => {
+      dwellOn = !dwellOn;
+      e.target.classList.toggle("on", dwellOn);
     };
+
+    // Простая 5-точечная калибровка (заготовка под связку с MediaPipe FaceLandmarker)
+    const pts = [[.5,.5],[.15,.2],[.85,.2],[.15,.85],[.85,.85]];
+    let cIdx = 0;
+    const calibEl = document.getElementById("calib");
+    const calibPt = document.getElementById("calibPt");
+    document.getElementById("calibBtn").onclick = () => { cIdx = 0; calibEl.style.display = "flex"; showPt(); };
+    document.getElementById("cancelCalib").onclick = () => calibEl.style.display = "none";
+    function showPt() {
+      const [px, py] = pts[cIdx];
+      calibPt.style.left = (px * innerWidth) + "px";
+      calibPt.style.top = (py * innerHeight) + "px";
+      document.getElementById("calibText").textContent = `Точка ${cIdx + 1}/${pts.length} — зафиксируйте взгляд и нажмите на точку`;
+    }
+    calibPt.onclick = () => {
+      cIdx++;
+      if (cIdx >= pts.length) calibEl.style.display = "none";
+      else showPt();
+    };
+
+    let stream = null;
+    document.getElementById("camBtn").onclick = async () => {
+      const video = document.getElementById("video");
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      video.srcObject = stream;
+      await video.play();
+    };
+
+    renderList();
+    openApp(0);
   </script>
 </body>
 </html>
