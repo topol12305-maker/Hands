@@ -5,13 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Holo Flashlight</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       background: #000;
       overflow: hidden;
@@ -20,156 +14,106 @@
       touch-action: none;
       font-family: system-ui, -apple-system, sans-serif;
     }
-
     #start-screen {
-      position: fixed;
-      inset: 0;
+      position: fixed; inset: 0;
       background: #050505;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      gap: 20px;
-      color: #67e8f9;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 1000; gap: 20px; color: #67e8f9;
     }
-
-    #start-screen h1 {
-      font-size: 22px;
-      letter-spacing: 3px;
-    }
-
+    #start-screen h1 { font-size: 22px; letter-spacing: 3px; }
     #start-btn {
-      padding: 16px 36px;
-      font-size: 16px;
-      background: transparent;
-      border: 1px solid #67e8f9;
-      color: #67e8f9;
-      border-radius: 12px;
+      padding: 16px 36px; font-size: 16px;
+      background: transparent; border: 1px solid #67e8f9;
+      color: #67e8f9; border-radius: 12px;
     }
+    #status-text { font-size: 13px; opacity: 0.7; text-align: center; max-width: 260px; }
 
-    #status-text {
-      font-size: 13px;
-      opacity: 0.7;
-      text-align: center;
-      max-width: 260px;
-    }
-
-    #app {
-      display: none;
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-    }
+    #app { display: none; position: relative; width: 100vw; height: 100vh; }
 
     video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-      z-index: 1;
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; z-index: 1;
     }
 
-    /* Эффект фонарика */
     #flashlight {
-      position: absolute;
-      inset: 0;
-      z-index: 5;
+      position: absolute; inset: 0; z-index: 5;
       background: radial-gradient(
-        circle 210px at 50% 72%,
+        circle 230px at 50% 70%,
         transparent 0%,
-        transparent 55%,
-        rgba(0, 0, 0, 0.75) 75%,
-        rgba(0, 0, 0, 0.92) 100%
+        transparent 50%,
+        rgba(0,0,0,0.72) 72%,
+        rgba(0,0,0,0.9) 100%
       );
       pointer-events: none;
     }
 
     #text-bar {
-      position: absolute;
-      top: 18px;
-      left: 14px;
-      right: 14px;
-      min-height: 56px;
-      background: rgba(0, 15, 25, 0.7);
-      border: 1px solid rgba(103, 232, 249, 0.4);
+      position: absolute; top: 16px; left: 12px; right: 70px;
+      min-height: 52px;
+      background: rgba(0,15,25,0.75);
+      border: 1px solid rgba(103,232,249,0.45);
       border-radius: 14px;
       padding: 12px 14px;
-      color: white;
-      font-size: 19px;
+      color: white; font-size: 18px;
       backdrop-filter: blur(8px);
       z-index: 30;
       word-break: break-word;
     }
 
-    #keyboard {
-      position: absolute;
-      bottom: 40px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 94%;
-      max-width: 380px;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
+    #switch-cam {
+      position: absolute; top: 16px; right: 12px;
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: rgba(0,20,30,0.7);
+      border: 1px solid rgba(103,232,249,0.5);
+      color: #67e8f9;
+      font-size: 20px;
+      z-index: 30;
+      display: flex; align-items: center; justify-content: center;
     }
 
-    .row {
-      display: flex;
-      justify-content: center;
-      gap: 5px;
+    #keyboard {
+      position: absolute; bottom: 36px; left: 50%;
+      transform: translateX(-50%);
+      width: 95%; max-width: 380px;
+      z-index: 20;
+      display: flex; flex-direction: column; gap: 6px;
     }
+
+    .row { display: flex; justify-content: center; gap: 5px; }
 
     .key {
-      height: 47px;
-      min-width: 29px;
-      flex: 1;
-      max-width: 38px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 10px;
-      font-size: 15px;
-      color: #e0f2fe;
-      background: rgba(0, 40, 55, 0.55);
-      border: 1px solid rgba(103, 232, 249, 0.5);
+      height: 48px; min-width: 28px; flex: 1; max-width: 38px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; font-size: 15px; color: #e0f2fe;
+      background: rgba(0,40,55,0.6);
+      border: 1px solid rgba(103,232,249,0.5);
       backdrop-filter: blur(5px);
       transition: 0.1s;
     }
-
-    .key.wide {
-      max-width: 68px;
-      flex: 1.5;
-    }
-
-    .key.space {
-      max-width: 150px;
-      flex: 3;
-    }
+    .key.wide { max-width: 66px; flex: 1.5; }
+    .key.space { max-width: 150px; flex: 3; }
 
     .key.hover {
-      background: rgba(34, 211, 238, 0.4);
+      background: rgba(34,211,238,0.45);
       border-color: #22d3ee;
-      box-shadow: 0 0 16px rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 16px rgba(34,211,238,0.6);
     }
-
     .key.pressed {
-      background: rgba(34, 211, 238, 0.75);
-      transform: scale(0.94);
-      box-shadow: 0 0 22px #22d3ee;
+      background: rgba(34,211,238,0.8);
+      transform: scale(0.93);
+      box-shadow: 0 0 24px #22d3ee;
     }
 
     #finger {
       position: absolute;
-      width: 24px;
-      height: 24px;
+      width: 26px; height: 26px;
       border-radius: 50%;
       border: 2px solid #22d3ee;
-      background: rgba(34, 211, 238, 0.35);
-      box-shadow: 0 0 14px #22d3ee;
+      background: rgba(34,211,238,0.4);
+      box-shadow: 0 0 16px #22d3ee;
       transform: translate(-50%, -50%);
       z-index: 50;
       pointer-events: none;
@@ -177,14 +121,9 @@
     }
 
     #hint {
-      position: absolute;
-      bottom: 10px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      font-size: 12px;
-      color: rgba(255,255,255,0.55);
-      z-index: 30;
+      position: absolute; bottom: 8px; left: 0; right: 0;
+      text-align: center; font-size: 12px;
+      color: rgba(255,255,255,0.55); z-index: 30;
     }
   </style>
 </head>
@@ -192,7 +131,7 @@
   <div id="start-screen">
     <h1>HOLO FLASHLIGHT</h1>
     <button id="start-btn">ВКЛЮЧИТЬ ФОНАРИК</button>
-    <div id="status-text">Нажми и наведи луч на стол.<br>Нажимай на клавиши пальцем + щипок</div>
+    <div id="status-text">Задняя камера по умолчанию.<br>Палец на клавишу + щипок</div>
   </div>
 
   <div id="app">
@@ -200,9 +139,11 @@
     <div id="flashlight"></div>
 
     <div id="text-bar"></div>
+    <button id="switch-cam">🔄</button>
+
     <div id="keyboard"></div>
     <div id="finger"></div>
-    <div id="hint">Палец на клавишу + щипок = нажатие</div>
+    <div id="hint">Палец на клавишу + щипок</div>
   </div>
 
   <script type="module">
@@ -216,11 +157,14 @@
     const textBar = document.getElementById("text-bar");
     const keyboard = document.getElementById("keyboard");
     const finger = document.getElementById("finger");
+    const switchCamBtn = document.getElementById("switch-cam");
 
     let handLandmarker = null;
     let lastVideoTime = -1;
     let lastPressedKey = null;
     let pressCooldown = 0;
+    let currentFacing = "environment"; // задняя камера по умолчанию
+    let currentStream = null;
 
     const rows = [
       ["Й","Ц","У","К","Е","Н","Г","Ш","Щ","З","Х"],
@@ -269,6 +213,28 @@
       }
     }
 
+    async function startCamera(facing) {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: facing,
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+
+      currentStream = stream;
+      video.srcObject = stream;
+      await video.play();
+
+      // Зеркалим только фронтальную
+      video.style.transform = facing === "user" ? "scaleX(-1)" : "none";
+    }
+
     async function init() {
       statusText.textContent = "Загрузка модели...";
       const vision = await FilesetResolver.forVisionTasks(
@@ -308,7 +274,11 @@
           const lm = results.landmarks[0];
           const indexTip = lm[8];
 
-          const x = (1 - indexTip.x) * innerWidth;
+          // Учитываем зеркалирование
+          let x = indexTip.x * innerWidth;
+          if (currentFacing === "user") {
+            x = (1 - indexTip.x) * innerWidth;
+          }
           const y = indexTip.y * innerHeight;
 
           finger.style.display = "block";
@@ -323,15 +293,16 @@
             const handSize = distance(lm[0], lm[9]) || 0.2;
             const pinch = distance(lm[4], lm[8]) / handSize;
 
-            if (pinch < 0.36 && pressCooldown <= 0) {
+            // Более мягкий порог щипка
+            if (pinch < 0.42 && pressCooldown <= 0) {
               keyEl.classList.add("pressed");
               const char = keyEl.dataset.key;
               if (char !== lastPressedKey) {
                 typeKey(char);
                 lastPressedKey = char;
-                pressCooldown = 14;
+                pressCooldown = 16;
               }
-            } else if (pinch >= 0.42) {
+            } else if (pinch >= 0.5) {
               lastPressedKey = null;
             }
           } else {
@@ -348,20 +319,18 @@
       requestAnimationFrame(predict);
     }
 
+    switchCamBtn.onclick = async () => {
+      currentFacing = currentFacing === "environment" ? "user" : "environment";
+      await startCamera(currentFacing);
+    };
+
     startBtn.onclick = async () => {
       startBtn.disabled = true;
       startBtn.textContent = "ЗАГРУЗКА...";
 
       try {
         await init();
-
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
-
-        video.srcObject = stream;
-        await video.play();
+        await startCamera("environment"); // сразу задняя камера
 
         startScreen.style.display = "none";
         app.style.display = "block";
