@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>STARK HUD</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #02060c;
+      color: #7ee8ff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      touch-action: none;
+    }
+
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #0a1a2f 0%, #02060c 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      gap: 24px;
+    }
+
+    #start-screen h1 {
+      font-size: 28px;
+      letter-spacing: 6px;
+      color: #4fc3f7;
+      text-shadow: 0 0 20px #4fc3f7;
+    }
+
+    #start-btn {
+      padding: 18px 48px;
+      font-size: 18px;
+      background: transparent;
+      border: 2px solid #4fc3f7;
+      color: #4fc3f7;
+      border-radius: 4px;
+      letter-spacing: 3px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(79, 195, 247, 0.3);
+      transition: 0.2s;
+    }
+
+    #start-btn:active {
+      background: rgba(79, 195, 247, 0.15);
+    }
+
+    #hud {
+      display: none;
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    video {
+      position: absolute;
+      width: 120px;
+      height: 160px;
+      bottom: 16px;
+      right: 16px;
+      border: 1px solid #4fc3f7;
+      border-radius: 8px;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0.7;
+      z-index: 10;
+    }
+
+    #cursor {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border: 2px solid #00e5ff;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 100;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 15px #00e5ff, inset 0 0 8px #00e5ff;
+      transition: width 0.08s, height 0.08s;
+    }
+
+    #cursor.pinching {
+      width: 18px;
+      height: 18px;
+      background: rgba(0, 229, 255, 0.35);
+      box-shadow: 0 0 25px #00e5ff;
+    }
+
+    .panel {
+      position: absolute;
+      background: rgba(10, 25, 45, 0.75);
+      border: 1px solid #4fc3f7;
+      border-radius: 6px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 15px rgba(79, 195, 247, 0.15);
+      z-index: 20;
+    }
+
+    .panel h3 {
+      font-size: 13px;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+      color: #81d4fa;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 16px;
+      margin: 4px;
+      border: 1px solid #4fc3f7;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #b3e5fc;
+      background: rgba(79, 195, 247, 0.08);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .btn.active, .btn:hover {
+      background: rgba(79, 195, 247, 0.25);
+      box-shadow: 0 0 12px rgba(79, 195, 247, 0.4);
+    }
+
+    #status {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: #80deea;
+      z-index: 30;
+    }
+
+    #text-area {
+      width: 100%;
+      min-height: 60px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid #4fc3f7;
+      color: #e1f5fe;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 4px;
+      resize: none;
+      outline: none;
+    }
+
+    #keyboard {
+      display: none;
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96%;
+      max-width: 420px;
+      background: rgba(5, 15, 30, 0.9);
+      border: 1px solid #4fc3f7;
+      border-radius: 8px;
+      padding: 10px;
+      z-index: 40;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .key {
+      width: 32px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #4fc3f7;
+      border-radius: 4px;
+      font-size: 15px;
+      color: #e1f5fe;
+      background: rgba(79, 195, 247, 0.1);
+    }
+
+    .key.wide {
+      width: 70px;
+    }
+
+    .key.active {
+      background: rgba(0, 229, 255, 0.4);
+      box-shadow: 0 0 10px #00e5ff;
+    }
+
+    #info {
+      position: absolute;
+      top: 40px;
+      left: 12px;
+      font-size: 11px;
+      color: #4dd0e1;
+      opacity: 0.8;
+      z-index: 30;
+      max-width: 200px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="start-screen">
+    <h1>STARK HUD</h1>
+    <button id="start-btn">ЗАПУСТИТЬ СИСТЕМУ</button>
+    <p style="font-size:13px;opacity:0.6;margin-top:10px;">Разрешите доступ к камере</p>
+  </div>
+
+  <div id="hud">
+    <div id="status">СИСТЕМА АКТИВНА</div>
+    <div id="info">
+      Указательный палец — курсор<br>
+      Щипок — клик
+    </div>
+
+    <div class="panel" style="top: 80px; left: 12px; width: 160px;">
+      <h3>ПАНЕЛИ</h3>
+      <div class="btn" id="btn-keyboard">Клавиатура</div>
+      <div class="btn" id="btn-clear">Очистить</div>
+    </div>
+
+    <div class="panel" style="top: 80px; right: 12px; width: 180px;">
+      <h3>ВВОД</h3>
+      <textarea id="text-area" placeholder="Текст появится здесь..."></textarea>
+    </div>
+
+    <div id="keyboard"></div>
+
+    <div id="cursor"></div>
+    <video id="video" playsinline></video>
+  </div>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      HandLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    const startScreen = document.getElementById("start-screen");
+    const startBtn = document.getElementById("start-btn");
+    const hud = document.getElementById("hud");
+    const video = document.getElementById("video");
+    const cursor = document.getElementById("cursor");
+    const statusEl = document.getElementById("status");
+    const textArea = document.getElementById("text-area");
+    const keyboard = document.getElementById("keyboard");
+    const btnKeyboard = document.getElementById("btn-keyboard");
+    const btnClear = document.getElementById("btn-clear");
+
+    let handLandmarker = null;
+    let lastVideoTime = -1;
+    let isPinching = false;
+    let wasPinching = false;
+    let cursorX = 0;
+    let cursorY = 0;
+
+    // Простая клавиатура
+    const keys = "ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ".split("");
+    keys.push("␣", "⌫");
+
+    function buildKeyboard() {
+      keyboard.innerHTML = "";
+      keys.forEach(k => {
+        const el = document.createElement("div");
+        el.className = "key" + (k === "␣" || k === "⌫" ? " wide" : "");
+        el.textContent = k;
+        el.dataset.key = k;
+        keyboard.appendChild(el);
+      });
+    }
+    buildKeyboard();
+
+    btnKeyboard.addEventListener("click", () => {
+      keyboard.style.display = keyboard.style.display === "flex" ? "none" : "flex";
+    });
+
+    btnClear.addEventListener("click", () => {
+      textArea.value = "";
+    });
+
+    // Проверка попадания курсора в элемент
+    function getElementUnderCursor() {
+      cursor.style.display = "none";
+      const el = document.elementFromPoint(cursorX, cursorY);
+      cursor.style.display = "block";
+      return el;
+    }
+
+    function handleClick() {
+      const el = getElementUnderCursor();
+      if (!el) return;
+
+      // Кнопки панелей
+      if (el.classList.contains("btn")) {
+        el.click();
+        return;
+      }
+
+      // Клавиши
+      if (el.classList.contains("key")) {
+        const key = el.dataset.key;
+        if (key === "⌫") {
+          textArea.value = textArea.value.slice(0, -1);
+        } else if (key === "␣") {
+          textArea.value += " ";
+        } else {
+          textArea.value += key;
+        }
+        el.classList.add("active");
+        setTimeout(() => el.classList.remove("active"), 150);
+      }
+    }
+
+    async function createHandLandmarker() {
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 1
+      });
+    }
+
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    async function predict() {
+      if (!handLandmarker || video.readyState < 2) {
+        requestAnimationFrame(predict);
+        return;
+      }
+
+      const now = performance.now();
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const results = handLandmarker.detectForVideo(video, now);
+
+        if (results.landmarks && results.landmarks.length > 0) {
+          const landmarks = results.landmarks[0];
+          const indexTip = landmarks[8];
+          const thumbTip = landmarks[4];
+
+          // Курсор (зеркалим по X)
+          cursorX = (1 - indexTip.x) * window.innerWidth;
+          cursorY = indexTip.y * window.innerHeight;
+
+          cursor.style.left = cursorX + "px";
+          cursor.style.top = cursorY + "px";
+
+          // Щипок
+          const pinchDist = distance(thumbTip, indexTip);
+          // Нормализуем примерно по размеру руки
+          const handSize = distance(landmarks[0], landmarks[9]) || 0.2;
+          const normalized = pinchDist / handSize;
+
+          isPinching = normalized < 0.35;
+
+          if (isPinching) {
+            cursor.classList.add("pinching");
+          } else {
+            cursor.classList.remove("pinching");
+          }
+
+          // Клик по фронту щипка
+          if (isPinching && !wasPinching) {
+            handleClick();
+          }
+          wasPinching = isPinching;
+
+          statusEl.textContent = isPinching ? "ЩИПОК" : "ОТСЛЕЖИВАНИЕ";
+        } else {
+          statusEl.textContent = "РУКА НЕ НАЙДЕНА";
+        }
+      }
+
+      requestAnimationFrame(predict);
+    }
+
+    startBtn.addEventListener("click", async () => {
+      startBtn.textContent = "ЗАГРУЗКА...";
+      startBtn.disabled = true;
+
+      try {
+        await createHandLandmarker();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        await video.play();
+
+        startScreen.style.display = "none";
+        hud.style.display = "block";
+        predict();
+      } catch (err) {
+        console.error(err);
+        startBtn.textContent = "ОШИБКА — РАЗРЕШИТЕ КАМЕРУ";
+        startBtn.disabled = false;
+        alert("Не удалось получить доступ к камере. Проверьте разрешения Safari.");
+      }
+    });
+  </script>
+</body>
+</html>
