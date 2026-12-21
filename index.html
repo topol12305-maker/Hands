@@ -2,37 +2,80 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GazeHub Max</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>GazeHub Max v2</title>
   <style>
-    :root { --bg:#0b0e14; --panel:#131822; --card:#1b2230; --accent:#5b8cff; --ok:#34d399; --text:#eef2f7; --muted:#94a3b8; }
-    * { box-sizing:border-box; }
-    body { margin:0; height:100dvh; display:grid; grid-template-rows:auto 1fr; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; overflow:hidden; }
-    header { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px; background:var(--panel); border-bottom:1px solid #263146; }
-    input, select, button { background:var(--card); color:var(--text); border:1px solid #2e3b54; border-radius:10px; padding:8px 12px; font-size:14px; }
-    button { cursor:pointer; }
-    button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .wrap { display:grid; grid-template-columns:320px 1fr; min-height:0; }
-    @media (max-width:860px) { .wrap { grid-template-columns:1fr; grid-template-rows:220px 1fr; } }
-    aside { background:var(--panel); border-right:1px solid #263146; padding:10px; overflow:auto; display:grid; gap:8px; }
-    .card { padding:10px; border-radius:12px; background:var(--card); border:2px solid transparent; cursor:pointer; }
-    .card.hover { border-color:var(--accent); }
-    .card small { display:block; color:var(--muted); margin-top:4px; }
-    main { display:grid; grid-template-rows:1fr auto; min-height:0; position:relative; }
-    .viewport { position:relative; width:100%; height:100%; background:#07090d; }
-    iframe { width:100%; height:100%; border:0; display:none; }
-    iframe.show { display:block; }
-    .panel-msg { padding:24px; max-width:680px; line-height:1.55; }
-    .zones { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; padding:8px; background:var(--panel); border-top:1px solid #263146; }
-    .zone { padding:14px 6px; text-align:center; border-radius:12px; background:var(--card); border:2px solid #2e3b54; font-weight:600; user-select:none; }
-    .zone.hit { border-color:var(--ok); background:#113127; }
-    #gazeDot { position:fixed; width:24px; height:24px; border-radius:50%; border:3px solid var(--ok); transform:translate(-50%,-50%); pointer-events:none; z-index:9999; display:none; }
-    #calib { position:fixed; inset:0; background:rgba(7,9,13,.92); display:none; z-index:9998; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
-    .pt { position:fixed; width:28px; height:28px; border-radius:50%; background:var(--accent); border:3px solid #fff; transform:translate(-50%,-50%); }
-    video { display:none; }
+    :root {
+      --bg: #090c12; --panel: #121722; --card: #1a2232; --accent: #5b8cff;
+      --ok: #34d399; --warn: #fbbf24; --text: #eef2f7; --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+      background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif;
+    }
+    header {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px;
+      background: var(--panel); border-bottom: 1px solid #253147;
+    }
+    input, select, button {
+      background: var(--card); color: var(--text); border: 1px solid #2e3d59;
+      border-radius: 12px; padding: 10px 12px; font-size: 14px; min-height: 42px;
+    }
+    button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .toolbar { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: #1d273a; color: var(--muted); }
+    .pill.low { color: var(--warn); border: 1px solid rgba(251,191,36,.4); }
+    .pill.ok { color: var(--ok); border: 1px solid rgba(52,211,153,.35); }
+
+    .content { display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 10px; overflow: auto; }
+    .cards { display: grid; gap: 8px; max-height: 240px; overflow: auto; }
+    .card {
+      padding: 12px; border-radius: 14px; background: var(--card);
+      border: 2px solid transparent; display: flex; justify-content: space-between; align-items: center;
+    }
+    .card.hover { border-color: var(--accent); }
+    .card small { color: var(--muted); }
+
+    .stage {
+      background: var(--panel); border: 1px solid #253147; border-radius: 16px;
+      padding: 16px; min-height: 180px; position: relative;
+    }
+    iframe { width: 100%; height: 320px; border: 0; border-radius: 12px; display: none; background: #06080c; }
+    iframe.show { display: block; }
+
+    .zones {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 8px;
+      background: var(--panel); border-top: 1px solid #253147; position: sticky; bottom: 0; z-index: 20;
+    }
+    .zone {
+      position: relative; overflow: hidden; padding: 12px 4px; text-align: center;
+      border-radius: 12px; background: var(--card); border: 2px solid #2e3d59; font-size: 13px; font-weight: 600;
+    }
+    .zone.hit { border-color: var(--ok); background: #103227; }
+
+    /* Кольцо взгляда с прогрессом dwell */
+    #gazeRing {
+      position: fixed; width: 44px; height: 44px; border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 9999; display: none;
+      background: conic-gradient(var(--ok) var(--p, 0deg), rgba(52,211,153,.18) 0deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    }
+    /* Мягкая подсветка лица в темноте (вкл/выкл) */
+    #darkBoost {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0;
+      background: radial-gradient(circle at 50% 18%, rgba(220,235,255,.16), transparent 62%);
+      transition: opacity .25s ease;
+    }
+    #darkBoost.on { opacity: 1; }
+    video { display: none; }
   </style>
 </head>
 <body>
+  <div id="darkBoost"></div>
+  <div id="gazeRing"></div>
+
   <header>
     <input id="q" placeholder="Поиск (1000+ карточек)..." />
     <select id="cat">
@@ -45,43 +88,44 @@
     </select>
     <select id="mode">
       <option value="auto">Режим: Авто</option>
-      <option value="embed">Режим: Прямой iframe</option>
-      <option value="proxy">Режим: Через /proxy</option>
-      <option value="companion">Режим: Окно-компаньон</option>
+      <option value="embed">Прямой iframe</option>
+      <option value="proxy">Через /proxy</option>
+      <option value="companion">Окно-компаньон</option>
     </select>
-    <button id="camBtn">Камера</button>
-    <button id="calibBtn">Калибровка (5 точек)</button>
-    <button id="dwellBtn" class="on">Dwell 850ms</button>
-    <span id="meta" style="color:var(--muted);font-size:13px;"></span>
+    <select id="dwellMs">
+      <option value="650">Dwell 650ms</option>
+      <option value="850" selected>Dwell 850ms</option>
+      <option value="1200">Dwell 1200ms</option>
+    </select>
+    <div class="toolbar">
+      <button id="camBtn">Камера</button>
+      <button id="boostBtn">Подсветка лица</button>
+      <button id="lockBtn">Защита от случайных: ВКЛ</button>
+      <span id="lightPill" class="pill">Свет: не проверен</span>
+      <span id="trackPill" class="pill">Ввод: курсор/тач</span>
+    </div>
   </header>
 
-  <div class="wrap">
-    <aside id="list"></aside>
-    <main>
-      <div class="viewport">
-        <iframe id="frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
-        <div id="msg" class="panel-msg"></div>
-      </div>
-      <div class="zones">
-        <div class="zone" data-act="prev">← Пред.</div>
-        <div class="zone" data-act="up">↑ Вверх</div>
-        <div class="zone" data-act="down">↓ Вниз</div>
-        <div class="zone" data-act="mode">Режим</div>
-        <div class="zone" data-act="next">След. →</div>
-      </div>
-    </main>
+  <div class="content">
+    <div id="cards" class="cards"></div>
+    <div class="stage">
+      <iframe id="frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <div id="info"></div>
+    </div>
   </div>
 
-  <div id="calib">
-    <div id="calibText">Смотрите на точку и тапните/нажмите Пробел (5/5)</div>
-    <button id="cancelCalib">Отмена</button>
-    <div class="pt" id="calibPt"></div>
+  <div class="zones">
+    <div class="zone" data-act="prev">← Пред.</div>
+    <div class="zone" data-act="up">↑ Вверх</div>
+    <div class="zone" data-act="down">↓ Вниз</div>
+    <div class="zone" data-act="mode">Режим</div>
+    <div class="zone" data-act="next">След. →</div>
   </div>
 
-  <div id="gazeDot"></div>
   <video id="video" playsinline muted></video>
+  <canvas id="luma" width="32" height="24" style="display:none"></canvas>
 
-  <script>
+  <script type="module">
     const BASE = [
       { name: "Wikipedia", cat: "tools", url: "https://ru.wikipedia.org/wiki/Заглавная_страница", mode: "embed" },
       { name: "GitHub", cat: "dev", url: "https://github.com", mode: "companion" },
@@ -90,155 +134,213 @@
       { name: "HuggingFace", cat: "ai", url: "https://huggingface.co", mode: "proxy" }
     ];
     const CATS = ["ai", "media", "social", "dev", "tools"];
-    // Генератор на 1000 карточек для проверки масштаба библиотеки
     const CATALOG = [
       ...BASE,
       ...Array.from({ length: 995 }, (_, i) => ({
-        name: `App Module #${i + 1}`,
-        cat: CATS[i % CATS.length],
-        url: `https://example.org/module/${i + 1}`,
-        mode: "local"
+        name: `App Module #${i + 1}`, cat: CATS[i % CATS.length],
+        url: `https://example.org/module/${i + 1}`, mode: "local"
       }))
     ];
 
-    let cur = 0, dwellOn = true, timer = null, lastEl = null, companionWin = null;
-    let smooth = { x: null, y: null };
-    const alpha = 0.25; // EMA-сглаживание
+    let cur = 0, antiAccidental = true, lastTrigger = 0, stream = null, rafId = null;
+    let dwellEl = null, dwellStart = 0, smooth = { x: null, y: null };
+    let headFallback = false, faceLandmarker = null;
 
-    const listEl = document.getElementById("list");
+    const cardsEl = document.getElementById("cards");
     const frameEl = document.getElementById("frame");
-    const msgEl = document.getElementById("msg");
-    const qEl = document.getElementById("q");
-    const catEl = document.getElementById("cat");
-    const modeEl = document.getElementById("mode");
-    const metaEl = document.getElementById("meta");
-    const dotEl = document.getElementById("gazeDot");
+    const infoEl = document.getElementById("info");
+    const ringEl = document.getElementById("gazeRing");
+    const lightPill = document.getElementById("lightPill");
+    const trackPill = document.getElementById("trackPill");
+    const dwellSelect = document.getElementById("dwellMs");
 
-    function filtered() {
-      const q = qEl.value.trim().toLowerCase();
-      const c = catEl.value;
-      return CATALOG.filter(x => (c === "all" || x.cat === c) && (!q || x.name.toLowerCase().includes(q)));
-    }
-
-    function renderList() {
-      const items = filtered().slice(0, 250); // рендер-окно для плавности
-      metaEl.textContent = `В каталоге: ${CATALOG.length} (показано ${items.length})`;
-      listEl.innerHTML = "";
-      items.forEach(item => {
+    function renderCards() {
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      const cat = document.getElementById("cat").value;
+      const list = CATALOG.filter(x => (cat === "all" || x.cat === cat) && (!q || x.name.toLowerCase().includes(q))).slice(0, 120);
+      cardsEl.innerHTML = "";
+      list.forEach(item => {
         const idx = CATALOG.indexOf(item);
-        const d = document.createElement("div");
-        d.className = "card";
-        d.dataset.dwell = "app";
-        d.dataset.idx = idx;
-        d.innerHTML = `<strong>${item.name}</strong><small>${item.cat} · ${item.mode}</small>`;
-        d.onclick = () => openApp(idx);
-        listEl.appendChild(d);
+        const row = document.createElement("div");
+        row.className = "card";
+        row.dataset.dwell = "app";
+        row.dataset.idx = idx;
+        row.innerHTML = `<div><strong>${item.name}</strong><br><small>${item.cat} · ${item.mode}</small></div><span>›</span>`;
+        row.onclick = () => openApp(idx);
+        cardsEl.appendChild(row);
       });
     }
 
     function openApp(idx) {
       cur = (idx + CATALOG.length) % CATALOG.length;
       const app = CATALOG[cur];
-      const chosen = modeEl.value === "auto" ? app.mode : modeEl.value;
-
-      if (chosen === "local") {
+      const mode = document.getElementById("mode").value === "auto" ? app.mode : document.getElementById("mode").value;
+      if (mode === "companion") {
+        window.open(app.url, "gazehub_companion", "noopener");
         frameEl.classList.remove("show");
-        msgEl.style.display = "block";
-        msgEl.innerHTML = `<h3>${app.name}</h3><p>Локальный слот библиотеки (${app.cat}). Подключите свой JSON-каталог с реальными URL или мини-виджетами.</p>`;
+        infoEl.innerHTML = `<h3>${app.name}</h3><p>Открыто в окне-компаньоне. Управляйте зонами внизу.</p>`;
         return;
       }
-      if (chosen === "companion") {
-        companionWin = window.open(app.url, "gazehub_companion", "noopener");
+      if (mode === "local") {
         frameEl.classList.remove("show");
-        msgEl.style.display = "block";
-        msgEl.innerHTML = `<h3>${app.name}</h3><p>Сервис часто блокирует встраивание в iframe — открыт в отдельном окне/вкладке компаньоне. Управление зонами остаётся здесь.</p>`;
+        infoEl.innerHTML = `<h3>${app.name}</h3><p>Локальный модуль (${app.cat}).</p>`;
         return;
       }
-      msgEl.style.display = "none";
+      infoEl.innerHTML = "";
       frameEl.classList.add("show");
-      frameEl.src = chosen === "proxy" ? `/proxy?url=${encodeURIComponent(app.url)}` : app.url;
+      frameEl.src = mode === "proxy" ? `/proxy?url=${encodeURIComponent(app.url)}` : app.url;
     }
 
-    function doAct(act) {
+    function runAct(act) {
+      const now = performance.now();
+      if (antiAccidental && now - lastTrigger < 550) return;
+      lastTrigger = now;
       if (act === "prev") openApp(cur - 1);
       if (act === "next") openApp(cur + 1);
-      if (act === "down") window.scrollBy({ top: 260, behavior: "smooth" });
-      if (act === "up") window.scrollBy({ top: -260, behavior: "smooth" });
+      if (act === "down") window.scrollBy({ top: 280, behavior: "smooth" });
+      if (act === "up") window.scrollBy({ top: -280, behavior: "smooth" });
       if (act === "mode") {
-        const opts = [...modeEl.options];
-        modeEl.selectedIndex = (modeEl.selectedIndex + 1) % opts.length;
+        const s = document.getElementById("mode");
+        s.selectedIndex = (s.selectedIndex + 1) % s.options.length;
         openApp(cur);
       }
     }
 
     document.querySelectorAll(".zone").forEach(z => {
       z.dataset.dwell = "zone";
-      z.onclick = () => doAct(z.dataset.act);
+      z.onclick = () => runAct(z.dataset.act);
     });
 
-    function onPointer(rawX, rawY) {
-      smooth.x = smooth.x === null ? rawX : smooth.x + alpha * (rawX - smooth.x);
-      smooth.y = smooth.y === null ? rawY : smooth.y + alpha * (rawY - smooth.y);
-      dotEl.style.display = "block";
-      dotEl.style.left = smooth.x + "px";
-      dotEl.style.top = smooth.y + "px";
+    function feedPoint(x, y, now = performance.now()) {
+      smooth.x = smooth.x === null ? x : smooth.x + 0.28 * (x - smooth.x);
+      smooth.y = smooth.y === null ? y : smooth.y + 0.28 * (y - smooth.y);
 
-      const el = document.elementFromPoint(smooth.x, smooth.y)?.closest("[data-dwell]");
+      ringEl.style.display = "block";
+      ringEl.style.left = smooth.x + "px";
+      ringEl.style.top = smooth.y + "px";
+
+      const target = document.elementFromPoint(smooth.x, smooth.y)?.closest("[data-dwell]");
       document.querySelectorAll(".card.hover").forEach(n => n.classList.remove("hover"));
-      if (el?.classList.contains("card")) el.classList.add("hover");
+      if (target?.classList.contains("card")) target.classList.add("hover");
 
-      if (!dwellOn || el === lastEl) return;
-      clearTimeout(timer);
-      lastEl = el;
-      if (!el) return;
-      timer = setTimeout(() => {
-        if (el.dataset.dwell === "app") openApp(Number(el.dataset.idx));
-        if (el.dataset.dwell === "zone") {
-          doAct(el.dataset.act);
-          el.classList.add("hit");
-          setTimeout(() => el.classList.remove("hit"), 250);
+      if (target !== dwellEl) {
+        dwellEl = target;
+        dwellStart = now;
+        ringEl.style.setProperty("--p", "0deg");
+        return;
+      }
+      if (!target) {
+        ringEl.style.setProperty("--p", "0deg");
+        return;
+      }
+      const dur = Number(dwellSelect.value);
+      const progress = Math.min(1, (now - dwellStart) / dur);
+      ringEl.style.setProperty("--p", `${progress * 360}deg`);
+
+      if (progress >= 1) {
+        dwellStart = now + 450; // пауза от дребезга
+        if (target.dataset.dwell === "app") openApp(Number(target.dataset.idx));
+        if (target.dataset.dwell === "zone") {
+          runAct(target.dataset.act);
+          target.classList.add("hit");
+          setTimeout(() => target.classList.remove("hit"), 250);
         }
-      }, 850);
+      }
     }
 
-    window.addEventListener("pointermove", e => onPointer(e.clientX, e.clientY));
-    qEl.oninput = catEl.onchange = renderList;
-    modeEl.onchange = () => openApp(cur);
-    document.getElementById("dwellBtn").onclick = e => {
-      dwellOn = !dwellOn;
-      e.target.classList.toggle("on", dwellOn);
-    };
-
-    // Простая 5-точечная калибровка (заготовка под связку с MediaPipe FaceLandmarker)
-    const pts = [[.5,.5],[.15,.2],[.85,.2],[.15,.85],[.85,.85]];
-    let cIdx = 0;
-    const calibEl = document.getElementById("calib");
-    const calibPt = document.getElementById("calibPt");
-    document.getElementById("calibBtn").onclick = () => { cIdx = 0; calibEl.style.display = "flex"; showPt(); };
-    document.getElementById("cancelCalib").onclick = () => calibEl.style.display = "none";
-    function showPt() {
-      const [px, py] = pts[cIdx];
-      calibPt.style.left = (px * innerWidth) + "px";
-      calibPt.style.top = (py * innerHeight) + "px";
-      document.getElementById("calibText").textContent = `Точка ${cIdx + 1}/${pts.length} — зафиксируйте взгляд и нажмите на точку`;
+    function estimateLuma(video) {
+      const c = document.getElementById("luma");
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      const avg = sum / (d.length / 4);
+      headFallback = avg < 32;
+      lightPill.textContent = headFallback ? `Темно (${avg.toFixed(0)}): Head/Zone` : `Свет норм (${avg.toFixed(0)})`;
+      lightPill.className = `pill ${headFallback ? "low" : "ok"}`;
     }
-    calibPt.onclick = () => {
-      cIdx++;
-      if (cIdx >= pts.length) calibEl.style.display = "none";
-      else showPt();
-    };
 
-    let stream = null;
-    document.getElementById("camBtn").onclick = async () => {
+    async function initMediaPipe() {
+      try {
+        const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+        trackPill.textContent = "Ввод: MediaPipe";
+      } catch {
+        trackPill.textContent = "Ввод: fallback (тач/мышь)";
+      }
+    }
+
+    async function loopCamera() {
       const video = document.getElementById("video");
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      video.srcObject = stream;
-      await video.play();
+      if (!stream) return;
+      estimateLuma(video);
+
+      if (faceLandmarker && video.readyState >= 2) {
+        const res = faceLandmarker.detectForVideo(video, performance.now());
+        const lm = res.faceLandmarks?.[0];
+        if (lm) {
+          // В темноте опираемся на переносицу (168), при свете — смещаем радужкой (468/473)
+          const nose = lm[168];
+          const irisL = lm[468], irisR = lm[473];
+          const gx = headFallback || !irisL || !irisR ? (1 - nose.x) : (1 - (irisL.x + irisR.x) / 2);
+          const gy = headFallback || !irisL || !irisR ? nose.y : (irisL.y + irisR.y) / 2;
+          feedPoint(
+            Math.max(8, Math.min(innerWidth - 8, (gx - 0.5) * 2.2 * innerWidth + innerWidth / 2)),
+            Math.max(8, Math.min(innerHeight - 8, (gy - 0.5) * 2.2 * innerHeight + innerHeight / 2))
+          );
+        }
+      }
+      rafId = requestAnimationFrame(loopCamera);
+    }
+
+    document.getElementById("camBtn").onclick = async (e) => {
+      const video = document.getElementById("video");
+      if (stream) {
+        cancelAnimationFrame(rafId);
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        e.target.classList.remove("on");
+        ringEl.style.display = "none";
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+        e.target.classList.add("on");
+        await initMediaPipe();
+        loopCamera();
+      } catch {
+        trackPill.textContent = "Камера недоступна (нужен HTTPS)";
+      }
     };
 
-    renderList();
-    openApp(0);
+    document.getElementById("boostBtn").onclick = (e) => {
+      document.getElementById("darkBoost").classList.toggle("on");
+      e.target.classList.toggle("on");
+    };
+    document.getElementById("lockBtn").onclick = (e) => {
+      antiAccidental = !antiAccidental;
+      e.target.textContent = `Защита от случайных: ${antiAccidental ? "ВКЛ" : "ВЫКЛ"}`;
+    };
+    window.addEventListener("pointermove", e => { if (!stream) feedPoint(e.clientX, e.clientY); });
+    document.getElementById("q").oninput = renderCards;
+    document.getElementById("cat").onchange = renderCards;
+    document.getElementById("mode").onchange = () => openApp(cur);
+
+    renderCards();
+    openApp(1); // GitHub
   </script>
 </body>
 </html>
