@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GAZE OS</title>
+  <title>AR Holo Keyboard</title>
   <style>
     * {
       margin: 0;
@@ -13,54 +13,48 @@
     }
 
     body {
-      background: #07010f;
-      color: #e0d4ff;
-      font-family: system-ui, -apple-system, sans-serif;
+      background: #000;
       overflow: hidden;
       height: 100vh;
       width: 100vw;
       touch-action: none;
+      font-family: system-ui, -apple-system, sans-serif;
     }
 
     #start-screen {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at center, #1a0530 0%, #07010f 70%);
+      background: #050505;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       z-index: 1000;
-      gap: 22px;
+      gap: 20px;
+      color: #67e8f9;
     }
 
     #start-screen h1 {
-      font-size: 32px;
-      letter-spacing: 8px;
-      color: #c084fc;
-      text-shadow: 0 0 30px #c084fc;
+      font-size: 24px;
+      letter-spacing: 4px;
     }
 
     #start-btn {
-      padding: 16px 42px;
+      padding: 16px 36px;
       font-size: 16px;
       background: transparent;
-      border: 1px solid #c084fc;
-      color: #e9d5ff;
-      border-radius: 40px;
-      letter-spacing: 2px;
-      box-shadow: 0 0 25px rgba(192, 132, 252, 0.25);
+      border: 1px solid #67e8f9;
+      color: #67e8f9;
+      border-radius: 12px;
     }
 
     #status-text {
       font-size: 13px;
-      color: #c4b5fd;
+      opacity: 0.7;
       text-align: center;
-      max-width: 260px;
-      line-height: 1.4;
     }
 
-    #hud {
+    #app {
       display: none;
       position: relative;
       width: 100vw;
@@ -69,301 +63,212 @@
 
     video {
       position: absolute;
-      width: 100px;
-      height: 140px;
-      bottom: 14px;
-      right: 14px;
-      border-radius: 12px;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
       transform: scaleX(-1);
-      opacity: 0.6;
-      border: 1px solid rgba(192, 132, 252, 0.4);
-      z-index: 10;
+      z-index: 1;
     }
 
-    #cursor {
+    #overlay {
       position: absolute;
-      width: 30px;
-      height: 30px;
-      border: 2px solid #e879f9;
-      border-radius: 50%;
+      inset: 0;
+      z-index: 5;
       pointer-events: none;
-      z-index: 100;
-      transform: translate(-50%, -50%);
-      box-shadow: 0 0 18px #e879f9, inset 0 0 10px rgba(232, 121, 249, 0.4);
-      transition: width 0.1s, height 0.1s, background 0.1s;
     }
 
-    #cursor.pinching {
-      width: 18px;
-      height: 18px;
-      background: rgba(232, 121, 249, 0.45);
-      box-shadow: 0 0 28px #e879f9;
-    }
-
-    .panel {
+    #text-bar {
       position: absolute;
-      background: rgba(20, 8, 35, 0.75);
-      border: 1px solid rgba(192, 132, 252, 0.35);
-      border-radius: 16px;
-      padding: 14px;
-      backdrop-filter: blur(12px);
-      z-index: 20;
-    }
-
-    .panel h3 {
-      font-size: 11px;
-      letter-spacing: 2px;
-      margin-bottom: 10px;
-      color: #d8b4fe;
-      opacity: 0.8;
-    }
-
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 11px 12px;
-      margin-bottom: 6px;
-      border: 1px solid rgba(192, 132, 252, 0.4);
-      border-radius: 10px;
-      font-size: 14px;
-      color: #f3e8ff;
-      background: rgba(192, 132, 252, 0.08);
-      text-align: center;
-    }
-
-    .btn.active {
-      background: rgba(232, 121, 249, 0.25);
-      box-shadow: 0 0 15px rgba(232, 121, 249, 0.35);
-    }
-
-    #status {
-      position: absolute;
-      top: 16px;
+      top: 20px;
       left: 16px;
-      font-size: 12px;
-      letter-spacing: 1px;
-      color: #e9d5ff;
-      z-index: 30;
-    }
-
-    #text-area {
-      width: 100%;
+      right: 16px;
       min-height: 60px;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(192, 132, 252, 0.4);
-      color: #f5f3ff;
-      padding: 10px;
-      font-size: 16px;
-      border-radius: 10px;
-      resize: none;
-      outline: none;
+      background: rgba(0, 20, 30, 0.65);
+      border: 1px solid rgba(103, 232, 249, 0.4);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: white;
+      font-size: 20px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      word-break: break-word;
     }
 
     #keyboard {
-      display: none;
       position: absolute;
-      bottom: 14px;
+      bottom: 30px;
       left: 50%;
       transform: translateX(-50%);
       width: 96%;
       max-width: 400px;
-      background: rgba(15, 5, 30, 0.92);
-      border: 1px solid rgba(192, 132, 252, 0.35);
-      border-radius: 16px;
-      padding: 10px;
-      z-index: 40;
-      flex-wrap: wrap;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .row {
+      display: flex;
       justify-content: center;
       gap: 5px;
     }
 
     .key {
-      width: 30px;
-      height: 36px;
+      height: 48px;
+      min-width: 30px;
+      flex: 1;
+      max-width: 40px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 1px solid rgba(192, 132, 252, 0.35);
-      border-radius: 8px;
-      font-size: 14px;
-      color: #f3e8ff;
-      background: rgba(192, 132, 252, 0.08);
+      border-radius: 10px;
+      font-size: 16px;
+      color: #e0f2fe;
+      background: rgba(6, 40, 55, 0.55);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      backdrop-filter: blur(6px);
+      transition: 0.1s;
     }
 
-    .key.wide { width: 64px; }
-    .key.active {
-      background: rgba(232, 121, 249, 0.4);
-      box-shadow: 0 0 12px #e879f9;
+    .key.wide {
+      max-width: 70px;
+      flex: 1.5;
     }
 
-    #info {
+    .key.space {
+      max-width: 160px;
+      flex: 3;
+    }
+
+    .key.hover {
+      background: rgba(34, 211, 238, 0.35);
+      border-color: #22d3ee;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
+    }
+
+    .key.pressed {
+      background: rgba(34, 211, 238, 0.7);
+      transform: scale(0.93);
+      box-shadow: 0 0 25px #22d3ee;
+    }
+
+    #finger {
       position: absolute;
-      top: 42px;
-      left: 16px;
-      font-size: 11px;
-      color: #c4b5fd;
-      opacity: 0.75;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #22d3ee;
+      background: rgba(34, 211, 238, 0.3);
+      box-shadow: 0 0 15px #22d3ee;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      pointer-events: none;
+      display: none;
+    }
+
+    #hint {
+      position: absolute;
+      bottom: 8px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255,255,255,0.6);
       z-index: 30;
-      line-height: 1.45;
     }
   </style>
 </head>
 <body>
   <div id="start-screen">
-    <h1>GAZE OS</h1>
+    <h1>AR HOLO KEYBOARD</h1>
     <button id="start-btn">ЗАПУСТИТЬ</button>
-    <div id="status-text">Взгляд управляет курсором<br>Щипок — клик</div>
+    <div id="status-text">Нажимай на клавиши пальцем в воздухе</div>
   </div>
 
-  <div id="hud">
-    <div id="status">ОЖИДАНИЕ</div>
-    <div id="info">Смотри на элементы<br>Щипок для выбора</div>
+  <div id="app">
+    <video id="video" playsinline></video>
+    <div id="overlay"></div>
 
-    <div class="panel" style="top: 70px; left: 12px; width: 140px;">
-      <h3>МЕНЮ</h3>
-      <div class="btn" id="btn-keyboard">Клавиатура</div>
-      <div class="btn" id="btn-clear">Очистить</div>
-    </div>
-
-    <div class="panel" style="top: 70px; right: 12px; width: 170px;">
-      <h3>ТЕКСТ</h3>
-      <textarea id="text-area" placeholder="Пиши взглядом..."></textarea>
-    </div>
+    <div id="text-bar"></div>
 
     <div id="keyboard"></div>
-    <div id="cursor"></div>
-    <video id="video" playsinline></video>
+    <div id="finger"></div>
+    <div id="hint">Поднеси палец к клавише и сделай щипок</div>
   </div>
 
   <script type="module">
-    import { FilesetResolver, FaceLandmarker, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
     const statusText = document.getElementById("status-text");
-    const hud = document.getElementById("hud");
+    const app = document.getElementById("app");
     const video = document.getElementById("video");
-    const cursor = document.getElementById("cursor");
-    const statusEl = document.getElementById("status");
-    const textArea = document.getElementById("text-area");
+    const textBar = document.getElementById("text-bar");
     const keyboard = document.getElementById("keyboard");
-    const btnKeyboard = document.getElementById("btn-keyboard");
-    const btnClear = document.getElementById("btn-clear");
+    const finger = document.getElementById("finger");
 
-    let faceLandmarker = null;
     let handLandmarker = null;
     let lastVideoTime = -1;
-    let isPinching = false;
-    let wasPinching = false;
-    let cursorX = innerWidth / 2;
-    let cursorY = innerHeight / 2;
+    let lastPressedKey = null;
+    let pressCooldown = 0;
 
-    // Простая клавиатура
-    const keys = "ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ".split("");
-    keys.push("␣", "⌫");
+    // Раскладка
+    const rows = [
+      ["Й","Ц","У","К","Е","Н","Г","Ш","Щ","З","Х"],
+      ["Ф","Ы","В","А","П","Р","О","Л","Д","Ж","Э"],
+      ["Я","Ч","С","М","И","Т","Ь","Б","Ю","⌫"],
+      ["␣"]
+    ];
 
     function buildKeyboard() {
       keyboard.innerHTML = "";
-      keys.forEach(k => {
-        const el = document.createElement("div");
-        el.className = "key" + (k === "␣" || k === "⌫" ? " wide" : "");
-        el.textContent = k;
-        el.dataset.key = k;
-        keyboard.appendChild(el);
+      rows.forEach((row, rowIndex) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "row";
+
+        row.forEach(k => {
+          const key = document.createElement("div");
+          key.className = "key";
+          if (k === "␣") key.classList.add("space");
+          if (k === "⌫") key.classList.add("wide");
+          key.textContent = k === "␣" ? "пробел" : k;
+          key.dataset.key = k;
+          rowEl.appendChild(key);
+        });
+
+        keyboard.appendChild(rowEl);
       });
     }
     buildKeyboard();
 
-    btnKeyboard.onclick = () => {
-      keyboard.style.display = keyboard.style.display === "flex" ? "none" : "flex";
-    };
-    btnClear.onclick = () => textArea.value = "";
-
-    function getElementUnderCursor() {
-      cursor.style.visibility = "hidden";
-      const el = document.elementFromPoint(cursorX, cursorY);
-      cursor.style.visibility = "visible";
-      return el;
+    function getKeyUnderFinger(x, y) {
+      const keys = document.querySelectorAll(".key");
+      for (let key of keys) {
+        const rect = key.getBoundingClientRect();
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+          return key;
+        }
+      }
+      return null;
     }
 
-    function handleClick() {
-      const el = getElementUnderCursor();
-      if (!el) return;
-
-      if (el.classList.contains("btn")) {
-        el.click();
-        return;
-      }
-      if (el.classList.contains("key")) {
-        const key = el.dataset.key;
-        if (key === "⌫") textArea.value = textArea.value.slice(0, -1);
-        else if (key === "␣") textArea.value += " ";
-        else textArea.value += key;
-
-        el.classList.add("active");
-        setTimeout(() => el.classList.remove("active"), 150);
+    function typeKey(keyChar) {
+      if (keyChar === "⌫") {
+        textBar.textContent = textBar.textContent.slice(0, -1);
+      } else if (keyChar === "␣") {
+        textBar.textContent += " ";
+      } else {
+        textBar.textContent += keyChar;
       }
     }
 
-    function distance(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    }
-
-    // Грубая оценка взгляда по зрачкам
-    function estimateGaze(landmarks) {
-      // Левый глаз: уголки 33 и 133, зрачок примерно 468
-      // Правый глаз: уголки 362 и 263, зрачок примерно 473
-      // Используем более стабильные точки
-
-      const leftOuter = landmarks[33];
-      const leftInner = landmarks[133];
-      const rightOuter = landmarks[362];
-      const rightInner = landmarks[263];
-
-      // Центры глаз
-      const leftEyeCenterX = (leftOuter.x + leftInner.x) / 2;
-      const leftEyeCenterY = (leftOuter.y + leftInner.y) / 2;
-      const rightEyeCenterX = (rightOuter.x + rightInner.x) / 2;
-      const rightEyeCenterY = (rightOuter.y + rightInner.y) / 2;
-
-      // Берём среднюю точку между глазами как основу + небольшое смещение
-      // Это очень приблизительная оценка
-      let gazeX = (leftEyeCenterX + rightEyeCenterX) / 2;
-      let gazeY = (leftEyeCenterY + rightEyeCenterY) / 2;
-
-      // Усиливаем движение (чем больше коэффициент — тем чувствительнее)
-      const sensitivity = 2.8;
-      gazeX = 0.5 + (gazeX - 0.5) * sensitivity;
-      gazeY = 0.5 + (gazeY - 0.5) * sensitivity;
-
-      // Ограничиваем
-      gazeX = Math.max(0.05, Math.min(0.95, gazeX));
-      gazeY = Math.max(0.05, Math.min(0.95, gazeY));
-
-      return {
-        x: (1 - gazeX) * innerWidth,   // зеркалим
-        y: gazeY * innerHeight
-      };
-    }
-
-    async function initModels() {
-      statusText.textContent = "Загрузка моделей...";
-
+    async function init() {
+      statusText.textContent = "Загрузка...";
       const vision = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
       );
-
-      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numFaces: 1,
-        outputFaceBlendshapes: false,
-        outputFacialTransformationMatrixes: false
-      });
 
       handLandmarker = await HandLandmarker.createFromOptions(vision, {
         baseOptions: {
@@ -375,8 +280,12 @@
       });
     }
 
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
     async function predict() {
-      if (!faceLandmarker || !handLandmarker || video.readyState < 2) {
+      if (!handLandmarker || video.readyState < 2) {
         requestAnimationFrame(predict);
         return;
       }
@@ -384,41 +293,54 @@
       const now = performance.now();
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
+        const results = handLandmarker.detectForVideo(video, now);
 
-        // Взгляд
-        const faceResults = faceLandmarker.detectForVideo(video, now);
-        if (faceResults.faceLandmarks && faceResults.faceLandmarks.length > 0) {
-          const gaze = estimateGaze(faceResults.faceLandmarks[0]);
-          // Плавное движение курсора
-          cursorX += (gaze.x - cursorX) * 0.35;
-          cursorY += (gaze.y - cursorY) * 0.35;
+        // Сбрасываем подсветку
+        document.querySelectorAll(".key").forEach(k => {
+          k.classList.remove("hover", "pressed");
+        });
 
-          cursor.style.left = cursorX + "px";
-          cursor.style.top = cursorY + "px";
-        }
+        if (results.landmarks && results.landmarks.length > 0) {
+          const lm = results.landmarks[0];
+          const indexTip = lm[8]; // кончик указательного
 
-        // Щипок
-        const handResults = handLandmarker.detectForVideo(video, now);
-        if (handResults.landmarks && handResults.landmarks.length > 0) {
-          const lm = handResults.landmarks[0];
-          const handSize = distance(lm[0], lm[9]) || 0.2;
-          const pinchDist = distance(lm[4], lm[8]) / handSize;
-          isPinching = pinchDist < 0.38;
+          // Координаты пальца на экране (с зеркалированием)
+          const x = (1 - indexTip.x) * innerWidth;
+          const y = indexTip.y * innerHeight;
 
-          cursor.classList.toggle("pinching", isPinching);
+          finger.style.display = "block";
+          finger.style.left = x + "px";
+          finger.style.top = y + "px";
 
-          if (isPinching && !wasPinching) {
-            handleClick();
+          const keyEl = getKeyUnderFinger(x, y);
+
+          if (keyEl) {
+            keyEl.classList.add("hover");
+
+            // Проверяем щипок
+            const handSize = distance(lm[0], lm[9]) || 0.2;
+            const pinch = distance(lm[4], lm[8]) / handSize;
+
+            if (pinch < 0.35 && pressCooldown <= 0) {
+              keyEl.classList.add("pressed");
+              const char = keyEl.dataset.key;
+              if (char !== lastPressedKey) {
+                typeKey(char);
+                lastPressedKey = char;
+                pressCooldown = 12; // защита от повторных нажатий
+              }
+            } else if (pinch >= 0.4) {
+              lastPressedKey = null;
+            }
+          } else {
+            lastPressedKey = null;
           }
-          wasPinching = isPinching;
-
-          statusEl.textContent = isPinching ? "ЩИПОК" : "ВЗГЛЯД";
         } else {
-          statusEl.textContent = "ВЗГЛЯД";
-          isPinching = false;
-          wasPinching = false;
-          cursor.classList.remove("pinching");
+          finger.style.display = "none";
+          lastPressedKey = null;
         }
+
+        if (pressCooldown > 0) pressCooldown--;
       }
 
       requestAnimationFrame(predict);
@@ -429,11 +351,10 @@
       startBtn.textContent = "ЗАГРУЗКА...";
 
       try {
-        await initModels();
-        statusText.textContent = "Запрос камеры...";
+        await init();
 
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
 
@@ -441,13 +362,12 @@
         await video.play();
 
         startScreen.style.display = "none";
-        hud.style.display = "block";
+        app.style.display = "block";
         predict();
       } catch (err) {
-        console.error(err);
-        statusText.textContent = "Ошибка: " + (err.message || "неизвестная");
-        startBtn.textContent = "ПОПРОБОВАТЬ СНОВА";
+        statusText.textContent = "Ошибка: " + err.message;
         startBtn.disabled = false;
+        startBtn.textContent = "ЕЩЁ РАЗ";
       }
     };
   </script>
