@@ -2,121 +2,89 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>STARK HUD — Gaze & Air Gestures</title>
   <style>
     :root {
-      --bg: #050a12;
-      --hud: #0b1626;
-      --cyan: #38bdf8;
-      --cyan-glow: rgba(56, 189, 248, 0.35);
-      --gold: #f59e0b;
-      --ok: #34d399;
-      --err: #f87171;
-      --text: #e0f2fe;
-      --muted: #7dd3fc;
+      --bg:#050a12; --hud:#0b1626; --cyan:#38bdf8; --cyan-glow:rgba(56,189,248,.35);
+      --gold:#f59e0b; --ok:#34d399; --err:#f87171; --text:#e0f2fe; --muted:#7dd3fc;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
-      background: radial-gradient(circle at 50% 20%, #0b1d36 0%, var(--bg) 70%);
-      color: var(--text); font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden;
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{
+      margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;
+      background:radial-gradient(circle at 50% 20%,#0b1d36 0%,var(--bg) 70%);
+      color:var(--text);font-family:system-ui,-apple-system,sans-serif;overflow-x:hidden;
     }
+    header{
+      display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
+      background:rgba(11,22,38,.9);border-bottom:1px solid rgba(56,189,248,.35);
+      backdrop-filter:blur(8px);
+    }
+    button,select{
+      background:rgba(15,31,54,.95);color:var(--text);
+      border:1px solid rgba(56,189,248,.5);border-radius:10px;
+      padding:8px 12px;font-size:13px;cursor:pointer;
+      transition:background .15s,box-shadow .15s,opacity .15s;
+    }
+    button:disabled{opacity:.6;cursor:progress}
+    button.on{background:var(--cyan);color:#04101d;font-weight:700;box-shadow:0 0 14px var(--cyan-glow)}
+    .badge{font-size:12px;padding:4px 10px;border-radius:999px;
+      border:1px solid rgba(56,189,248,.35);color:var(--muted)}
+    .badge.ok{border-color:var(--ok);color:var(--ok)}
+    .badge.warn{border-color:var(--gold);color:var(--gold)}
 
-    /* Верхняя HUD-панель */
-    header {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
-      background: rgba(11, 22, 38, 0.9); border-bottom: 1px solid rgba(56, 189, 248, 0.35);
-      backdrop-filter: blur(8px);
-    }
-    button, select {
-      background: rgba(15, 31, 54, 0.95); color: var(--text);
-      border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 10px;
-      padding: 8px 12px; font-size: 13px; cursor: pointer;
-    }
-    button.on { background: var(--cyan); color: #04101d; font-weight: 700; box-shadow: 0 0 14px var(--cyan-glow); }
-    .badge {
-      font-size: 12px; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.35); color: var(--muted);
-    }
-    .badge.ok { border-color: var(--ok); color: var(--ok); }
-    .badge.warn { border-color: var(--gold); color: var(--gold); }
+    .hud-grid{display:grid;grid-template-columns:280px 1fr;gap:12px;padding:12px;
+      transition:grid-template-columns .25s ease}
+    .hud-grid.expanded{grid-template-columns:1fr}
+    .hud-grid.expanded .sidebar{display:none}
+    @media (max-width:780px){.hud-grid{grid-template-columns:1fr}}
 
-    /* Рабочая сцена HUD */
-    .hud-grid {
-      display: grid; grid-template-columns: 280px 1fr; gap: 12px; padding: 12px;
-      transition: all 0.25s ease;
-    }
-    .hud-grid.expanded { grid-template-columns: 1fr; }
-    .hud-grid.expanded .sidebar { display: none; }
-    @media (max-width: 780px) {
-      .hud-grid { grid-template-columns: 1fr; }
-    }
+    .panel{background:rgba(11,22,38,.78);border:1px solid rgba(56,189,248,.4);
+      border-radius:16px;padding:12px;box-shadow:inset 0 0 20px rgba(56,189,248,.08)}
+    .sidebar{display:grid;gap:8px;max-height:300px;overflow:auto;align-content:start}
+    .card{padding:12px;border-radius:12px;background:rgba(16,34,58,.85);
+      border:1px solid rgba(56,189,248,.25);transition:.15s;cursor:pointer}
+    .card.focused{border-color:var(--gold);box-shadow:0 0 14px rgba(245,158,11,.4);transform:scale(1.01)}
+    .card.active{border-color:var(--cyan);background:rgba(23,52,88,.95)}
 
-    .panel {
-      background: rgba(11, 22, 38, 0.78); border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 16px; padding: 12px; box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.08);
-    }
-    .sidebar { display: grid; gap: 8px; max-height: 300px; overflow: auto; }
-    .card {
-      padding: 12px; border-radius: 12px; background: rgba(16, 34, 58, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.25); transition: 0.15s;
-    }
-    .card.focused {
-      border-color: var(--gold); box-shadow: 0 0 14px rgba(245, 158, 11, 0.4);
-      transform: scale(1.01);
-    }
-    .card.active { border-color: var(--cyan); background: rgba(23, 52, 88, 0.95); }
+    .stage{display:flex;flex-direction:column;gap:10px;min-height:240px}
+    .stage-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    iframe{width:100%;height:320px;border:0;border-radius:12px;display:none;background:#03070c}
+    iframe.show{display:block}
+    textarea{width:100%;min-height:140px;background:#07111e;color:var(--text);
+      border:1px solid rgba(56,189,248,.4);border-radius:10px;padding:10px;font-size:15px;
+      font-family:inherit;resize:vertical}
 
-    .stage { display: flex; flex-direction: column; gap: 10px; min-height: 240px; }
-    .stage-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    iframe { width: 100%; height: 320px; border: 0; border-radius: 12px; display: none; background: #03070c; }
-    iframe.show { display: block; }
-    textarea {
-      width: 100%; min-height: 140px; background: #07111e; color: var(--text);
-      border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 10px; padding: 10px; font-size: 15px;
-    }
+    #gestureToast{position:fixed;top:72px;left:50%;transform:translateX(-50%);
+      padding:8px 18px;border-radius:999px;font-weight:700;letter-spacing:.5px;
+      background:rgba(5,15,28,.92);border:1px solid var(--gold);color:var(--gold);
+      box-shadow:0 0 20px rgba(245,158,11,.4);z-index:60;opacity:0;transition:opacity .2s;
+      pointer-events:none;white-space:nowrap}
+    #gestureToast.show{opacity:1}
 
-    /* Всплывающий тост жеста (как у Джарвиса) */
-    #gestureToast {
-      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
-      padding: 8px 18px; border-radius: 999px; font-weight: 700; letter-spacing: 0.5px;
-      background: rgba(5, 15, 28, 0.92); border: 1px solid var(--gold); color: var(--gold);
-      box-shadow: 0 0 20px rgba(245, 158, 11, 0.4); z-index: 60; opacity: 0; transition: opacity 0.2s;
-      pointer-events: none;
-    }
-    #gestureToast.show { opacity: 1; }
+    #gazeReticle{position:fixed;width:54px;height:54px;border-radius:50%;
+      border:2px dashed var(--cyan);box-shadow:0 0 14px var(--cyan-glow);
+      transform:translate(-50%,-50%);pointer-events:none;z-index:80;display:none}
+    .hand-dot{position:fixed;width:26px;height:26px;border-radius:50%;
+      border:2px solid var(--gold);background:rgba(245,158,11,.25);
+      transform:translate(-50%,-50%);pointer-events:none;z-index:79;display:none;
+      transition:background .1s,border-color .1s}
+    .hand-dot.active{background:rgba(56,189,248,.5);border-color:var(--cyan)}
 
-    /* Прицел взгляда + маркеры ладоней */
-    #gazeReticle {
-      position: fixed; width: 54px; height: 54px; border-radius: 50%;
-      border: 2px dashed var(--cyan); box-shadow: 0 0 14px var(--cyan-glow);
-      transform: translate(-50%, -50%); pointer-events: none; z-index: 80; display: none;
-    }
-    .hand-dot {
-      position: fixed; width: 26px; height: 26px; border-radius: 50%;
-      border: 2px solid var(--gold); background: rgba(245, 158, 11, 0.25);
-      transform: translate(-50%, -50%); pointer-events: none; z-index: 79; display: none;
-    }
+    /* Ключевой фикс: opacity вместо display:none — видео НЕ останавливается при скрытии */
+    .cam-box{position:fixed;right:12px;bottom:72px;width:140px;height:186px;
+      border-radius:14px;overflow:hidden;border:1px solid var(--cyan);
+      background:#03070c;z-index:50;
+      opacity:0;transform:scale(.96);pointer-events:none;
+      transition:opacity .2s ease,transform .2s ease}
+    .cam-box.show{opacity:1;transform:scale(1);pointer-events:auto}
+    .cam-box video,.cam-box canvas{position:absolute;inset:0;width:100%;height:100%;
+      object-fit:cover;transform:scaleX(-1)}
 
-    /* Мини-камера со скелетом */
-    .cam-box {
-      position: fixed; right: 12px; bottom: 72px; width: 140px; height: 186px;
-      border-radius: 14px; overflow: hidden; border: 1px solid var(--cyan);
-      background: #03070c; z-index: 50; display: none;
-    }
-    .cam-box.show { display: block; }
-    .cam-box video, .cam-box canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);
-    }
-
-    /* Подсказка жестов снизу */
-    footer {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
-      padding: 8px 12px; background: rgba(11, 22, 38, 0.92);
-      border-top: 1px solid rgba(56, 189, 248, 0.35); font-size: 12px; color: var(--muted);
-    }
-    footer span strong { color: var(--gold); }
+    footer{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
+      padding:8px 12px;background:rgba(11,22,38,.92);
+      border-top:1px solid rgba(56,189,248,.35);font-size:12px;color:var(--muted)}
+    footer span strong{color:var(--gold)}
   </style>
 </head>
 <body>
@@ -154,71 +122,112 @@
     <span><strong>↔ Раздвинуть 2 руки:</strong> развернуть</span>
     <span><strong>→← Свести руки:</strong> свернуть</span>
     <span><strong>👋 Взмах влево/вправо:</strong> след./пред.</span>
+    <span><strong>↕ Взмах вверх/вниз:</strong> скролл</span>
     <span><strong>✊ Кулак/щипок:</strong> клик по взгляду</span>
   </footer>
 
   <script type="module">
+    /* ============== Данные ============== */
     const APPS = [
-      { id: "notes", title: "Голографический блокнот", kind: "notes" },
-      { id: "wiki", title: "База знаний (Wikipedia)", kind: "embed", url: "https://ru.wikipedia.org/wiki/Заглавная_страница" },
-      { id: "map", title: "Тактическая карта (OSM)", kind: "embed", url: "https://www.openstreetmap.org/export/embed.html" },
-      { id: "yt", title: "YouTube", kind: "external", url: "https://m.youtube.com" },
-      { id: "tg", title: "Telegram Web", kind: "external", url: "https://web.telegram.org" },
-      { id: "gh", title: "GitHub", kind: "external", url: "https://github.com" }
+      { id:"notes", title:"Голографический блокнот", kind:"notes" },
+      { id:"wiki",  title:"База знаний (Wikipedia)", kind:"embed",
+        url:"https://ru.wikipedia.org/wiki/Заглавная_страница" },
+      { id:"map",   title:"Тактическая карта (OSM)", kind:"embed",
+        url:"https://www.openstreetmap.org/export/embed.html?bbox=30.10%2C59.75%2C30.75%2C60.10&layer=mapnik" },
+      { id:"yt", title:"YouTube",      kind:"external", url:"https://m.youtube.com" },
+      { id:"tg", title:"Telegram Web", kind:"external", url:"https://web.telegram.org" },
+      { id:"gh", title:"GitHub",       kind:"external", url:"https://github.com" }
     ];
 
-    let curIdx = 0;
+    const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+    const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    const WASM_URL   = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+    const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    /* ============== Состояние ============== */
+    let curIdx = 0, focusedCardIdx = 0;
+
     let stream = null, rafId = null;
+    let processing = false, lastTs = 0;
+    let frameTime = 60;                 // адаптивный шаг (мс)
+
+    let visionMod = null, fileset = null;
     let faceLandmarker = null, handLandmarker = null;
-    let gazeSmooth = { x: innerWidth / 2, y: innerHeight / 2 };
-    let focusedCardIdx = 0;
+    let modelsPromise = null;           // кэш моделей между включениями
 
-    // Состояние жестов
-    let prevSpread = null;
+    const gestureCooldowns = {};
+    const COOLDOWN_MS = 700;
+
+    // Сглаживание взгляда
+    const gazeSmooth = { x: innerWidth/2, y: innerHeight/2 };
+
+    // Трекинг жестов
+    let spreadZone = "mid";             // "expand" | "collapse" | "mid"
+    let prevHandCount = 0;
+    let fistFrames = 0;
     let prevHandX = null, prevHandY = null;
-    let gestureCooldown = 0;
 
-    const sidebarEl = document.getElementById("sidebar");
+    /* ============== DOM ============== */
+    const sidebarEl  = document.getElementById("sidebar");
     const stageTitle = document.getElementById("stageTitle");
-    const stageBody = document.getElementById("stageBody");
-    const frameEl = document.getElementById("frame");
-    const hudGrid = document.getElementById("hudGrid");
-    const toastEl = document.getElementById("gestureToast");
-    const reticleEl = document.getElementById("gazeReticle");
-    const handLEl = document.getElementById("handL");
-    const handREl = document.getElementById("handR");
+    const stageBody  = document.getElementById("stageBody");
+    const frameEl    = document.getElementById("frame");
+    const hudGrid    = document.getElementById("hudGrid");
+    const toastEl    = document.getElementById("gestureToast");
+    const reticleEl  = document.getElementById("gazeReticle");
+    const handLEl    = document.getElementById("handL");
+    const handREl    = document.getElementById("handR");
     const statusFace = document.getElementById("statusFace");
     const statusHand = document.getElementById("statusHand");
-    const video = document.getElementById("video");
-    const overlay = document.getElementById("overlay");
+    const camBox     = document.getElementById("camBox");
+    const video      = document.getElementById("video");
+    const overlay    = document.getElementById("overlay");
+    const startBtn   = document.getElementById("startBtn");
+    const extBtn     = document.getElementById("extBtn");
 
-    function showToast(text) {
+    /* ============== UI ============== */
+    function showToast(text){
       toastEl.textContent = text;
       toastEl.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 950);
+      showToast._t = setTimeout(()=>toastEl.classList.remove("show"), 1000);
     }
 
-    function renderSidebar() {
-      sidebarEl.innerHTML = "";
-      APPS.forEach((app, i) => {
+    function renderSidebar(){
+      sidebarEl.replaceChildren();
+      APPS.forEach((app,i)=>{
         const div = document.createElement("div");
-        div.className = "card" + (i === curIdx ? " active" : "") + (i === focusedCardIdx ? " focused" : "");
-        div.dataset.idx = i;
-        div.innerHTML = `<strong>${app.title}</strong><div style="font-size:12px;color:#7dd3fc;margin-top:4px;">${app.kind}</div>`;
-        div.onclick = () => openApp(i);
+        div.className = "card"
+          + (i===curIdx ? " active":"")
+          + (i===focusedCardIdx ? " focused":"");
+        div.dataset.idx = String(i);
+        const s = document.createElement("strong"); s.textContent = app.title;
+        const sub = document.createElement("div");
+        sub.style.cssText="font-size:12px;color:#7dd3fc;margin-top:4px;";
+        sub.textContent = app.kind;
+        div.append(s, sub);
+        div.addEventListener("click", ()=>openApp(i));
         sidebarEl.appendChild(div);
       });
     }
 
-    function openApp(idx) {
+    function setFocus(idx){
+      if (idx === focusedCardIdx) return;
+      focusedCardIdx = idx;
+      [...sidebarEl.children].forEach((el,i)=>{
+        el.classList.toggle("focused", i===idx);
+      });
+    }
+
+    function openApp(idx){
       curIdx = (idx + APPS.length) % APPS.length;
       focusedCardIdx = curIdx;
       const app = APPS[curIdx];
       stageTitle.textContent = app.title;
       renderSidebar();
 
-      if (app.kind === "embed") {
+      if (app.kind === "embed"){
+        stageBody.replaceChildren();
         stageBody.style.display = "none";
         frameEl.classList.add("show");
         frameEl.src = app.url;
@@ -228,222 +237,385 @@
       frameEl.removeAttribute("src");
       stageBody.style.display = "block";
 
-      if (app.kind === "notes") {
+      if (app.kind === "notes"){
         const val = localStorage.getItem("stark_notes") || "";
-        stageBody.innerHTML = `<textarea id="starkPad" placeholder="Надиктуй или запиши задачу...">${val}</textarea>`;
-        document.getElementById("starkPad").oninput = e => localStorage.setItem("stark_notes", e.target.value);
+        const ta = document.createElement("textarea");
+        ta.placeholder = "Надиктуй или запиши задачу...";
+        ta.value = val;
+        ta.addEventListener("input", e => localStorage.setItem("stark_notes", e.target.value));
+        stageBody.replaceChildren(ta);
       } else {
-        stageBody.innerHTML = `<p>Внешний модуль <strong>${app.title}</strong> готов. Используй кнопку «Открыть отдельно ↗» или раздвинь руки для полноэкранного режима.</p>`;
+        const p = document.createElement("p");
+        p.style.cssText="color:#7dd3fc;font-size:14px;line-height:1.5;";
+        p.textContent = `Внешний модуль «${app.title}» готов. Открой его кнопкой «Открыть отдельно ↗» или раздвинь руки для полноэкранного режима.`;
+        stageBody.replaceChildren(p);
       }
     }
 
-    function triggerGesture(name, fn) {
-      const now = performance.now();
-      if (now < gestureCooldown) return;
-      gestureCooldown = now + 750;
-      showToast(name);
-      fn();
+    /* ============== Геометрия ============== */
+    function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+    function handSize(h){ return dist(h[0], h[9]) || 0.1; }
+
+    function isFist(h){
+      const w = h[0], tips=[8,12,16,20], pips=[6,10,14,18];
+      let closed = 0;
+      for (let i=0;i<4;i++){
+        if (dist(h[tips[i]], w) < dist(h[pips[i]], w) * 1.1) closed++;
+      }
+      return closed >= 3;
+    }
+    function isPinch(h){
+      return dist(h[4], h[8]) < handSize(h) * 0.4;
+    }
+    function isOpenPalm(h){
+      const w = h[0], tips=[8,12,16,20], pips=[6,10,14,18];
+      let ext = 0;
+      for (let i=0;i<4;i++){
+        if (dist(h[tips[i]], w) > dist(h[pips[i]], w) * 1.15) ext++;
+      }
+      return ext >= 4;
     }
 
-    function updateGaze(nx, ny) {
-      // Мягкое сглаживание прицела
-      const tx = Math.max(20, Math.min(innerWidth - 20, nx * innerWidth));
+    /* ============== Жесты: дебаунс ============== */
+    function gestureReady(key){
+      const now = performance.now();
+      return now - (gestureCooldowns[key] || 0) >= COOLDOWN_MS;
+    }
+    function fireGesture(key, toast, fn){
+      if (!gestureReady(key)) return false;
+      gestureCooldowns[key] = performance.now();
+      showToast(toast);
+      fn();
+      return true;
+    }
+
+    /* ============== Взгляд ============== */
+    function getGazePoint(lm){
+      // Приоритет — зрачки (478-точечная модель)
+      const lI = lm[468], rI = lm[473];
+      if (lI && rI && lI.x > 0 && lI.x < 1 && rI.x > 0 && rI.x < 1){
+        return { x:(lI.x + rI.x)/2, y:(lI.y + rI.y)/2 };
+      }
+      // Фолбэк: переносица / кончик носа / центр лица
+      const fb = lm[168] || lm[1] || lm[4] || lm[0];
+      return fb ? { x:fb.x, y:fb.y } : null;
+    }
+
+    function updateGaze(nx, ny){
+      const tx = Math.max(20, Math.min(innerWidth  - 20, nx * innerWidth));
       const ty = Math.max(20, Math.min(innerHeight - 20, ny * innerHeight));
-      gazeSmooth.x += 0.22 * (tx - gazeSmooth.x);
-      gazeSmooth.y += 0.22 * (ty - gazeSmooth.y);
+      gazeSmooth.x += 0.2 * (tx - gazeSmooth.x);
+      gazeSmooth.y += 0.2 * (ty - gazeSmooth.y);
 
       reticleEl.style.display = "block";
       reticleEl.style.left = gazeSmooth.x + "px";
-      reticleEl.style.top = gazeSmooth.y + "px";
+      reticleEl.style.top  = gazeSmooth.y + "px";
 
       const el = document.elementFromPoint(gazeSmooth.x, gazeSmooth.y)?.closest(".card");
-      if (el) {
+      if (el){
         const idx = Number(el.dataset.idx);
-        if (idx !== focusedCardIdx) {
-          focusedCardIdx = idx;
-          renderSidebar();
-        }
+        if (idx !== focusedCardIdx) setFocus(idx);
       }
     }
 
-    function isPinchOrFist(hand) {
-      // Расстояние от кончика указательного (8) до основания ладони (0) vs средний сустав (6)
-      const wrist = hand[0], tip = hand[8], pip = hand[6];
-      const dTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
-      const dPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
-      return dTip < dPip * 0.92;
+    /* ============== Обработка рук ============== */
+    function resetHandState(){
+      spreadZone = "mid";
+      fistFrames = 0;
+      prevHandX = prevHandY = null;
+      prevHandCount = 0;
     }
 
-    function processHands(hands) {
-      if (!hands || !hands.length) {
+    function processHands(hands){
+      const count = hands?.length || 0;
+
+      if (count === 0){
         statusHand.textContent = "Руки: не в кадре";
         statusHand.className = "badge";
         handLEl.style.display = "none";
         handREl.style.display = "none";
-        prevSpread = null;
-        prevHandX = null;
-        prevHandY = null;
+        resetHandState();
         return;
       }
 
-      statusHand.textContent = `Руки: ${hands.length} в кадре`;
+      statusHand.textContent = `Руки: ${count} в кадре`;
       statusHand.className = "badge ok";
 
-      // Отрисовка точек ладоней на экране
-      const h0 = hands[0][9]; // центр ладони
+      // Отрисовка маркеров ладоней (зеркально)
+      const h0 = hands[0][9];
       handLEl.style.display = "block";
       handLEl.style.left = ((1 - h0.x) * innerWidth) + "px";
-      handLEl.style.top = (h0.y * innerHeight) + "px";
+      handLEl.style.top  = (h0.y * innerHeight) + "px";
 
-      if (hands.length >= 2) {
+      if (count >= 2){
         const h1 = hands[1][9];
         handREl.style.display = "block";
         handREl.style.left = ((1 - h1.x) * innerWidth) + "px";
-        handREl.style.top = (h1.y * innerHeight) + "px";
+        handREl.style.top  = (h1.y * innerHeight) + "px";
 
-        // Жест Железного человека: раздвинуть / свести две руки
-        const spread = Math.hypot(h0.x - h1.x, h0.y - h1.y);
-        if (prevSpread !== null) {
-          if (spread - prevSpread > 0.16 && spread > 0.45) {
-            triggerGesture("↔ РАЗДВИНУТЬ: ПОЛНЫЙ ЭКРАН", () => hudGrid.classList.add("expanded"));
-          } else if (prevSpread - spread > 0.16 && spread < 0.28) {
-            triggerGesture("→← СВЕСТИ: ОБЗОР HUD", () => hudGrid.classList.remove("expanded"));
+        const anyGrip = isFist(hands[0]) || isFist(hands[1]) ||
+                        isPinch(hands[0]) || isPinch(hands[1]);
+        handLEl.classList.toggle("active", anyGrip);
+        handREl.classList.toggle("active", anyGrip);
+
+        // Жест "раздвинуть/свести" — по зонам, с гистерезисом
+        const spread = dist(h0, h1);
+        const newZone = spread > 0.5  ? "expand"
+                      : spread < 0.28 ? "collapse"
+                      : "mid";
+
+        if (prevHandCount !== 2){
+          spreadZone = newZone; // baseline без срабатывания
+        } else if (newZone !== spreadZone){
+          if (newZone === "expand")
+            fireGesture("expand", "↔ РАЗДВИНУТЬ: ПОЛНЫЙ ЭКРАН",
+                        ()=>hudGrid.classList.add("expanded"));
+          else if (newZone === "collapse")
+            fireGesture("collapse", "→← СВЕСТИ: ОБЗОР HUD",
+                        ()=>hudGrid.classList.remove("expanded"));
+          spreadZone = newZone;
+        }
+
+        // Одноручные жесты в этом кадре не обрабатываем
+        fistFrames = 0;
+        prevHandX = prevHandY = null;
+        prevHandCount = 2;
+        return;
+      }
+
+      /* Одна рука */
+      handREl.style.display = "none";
+      handREl.classList.remove("active");
+      spreadZone = "mid"; // сбрасываем двуручный трекинг
+
+      const hand = hands[0];
+      const grip = isFist(hand) || isPinch(hand);
+      handLEl.classList.toggle("active", grip);
+
+      // Захват: 2 подряд кадра (≈120 мс) — защита от дребезга
+      if (grip){
+        fistFrames++;
+        if (fistFrames >= 2){
+          if (fireGesture("click", "✊ ЗАХВАТ: ОТКРЫТЬ ПО ВЗГЛЯДУ",
+                          ()=>openApp(focusedCardIdx))){
+            fistFrames = 0;
           }
         }
-        prevSpread = spread;
+        prevHandX = prevHandY = null;
+        prevHandCount = 1;
         return;
+      } else {
+        fistFrames = 0;
       }
 
-      handREl.style.display = "none";
-      prevSpread = null;
-
-      // Одна рука: кулак/щипок = клик по взгляду
-      if (isPinchOrFist(hands[0])) {
-        triggerGesture("✊ ЗАХВАТ: ОТКРЫТЬ ПО ВЗГЛЯДУ", () => openApp(focusedCardIdx));
-        return;
-      }
-
-      // Взмахи одной рукой (влево/вправо/вверх/вниз)
+      // Свайпы (зеркально)
       const hx = 1 - h0.x;
       const hy = h0.y;
-      if (prevHandX !== null && prevHandY !== null) {
-        const dx = hx - prevHandX;
-        const dy = hy - prevHandY;
-        if (Math.abs(dx) > 0.14 && Math.abs(dx) > Math.abs(dy)) {
-          if (dx > 0) triggerGesture("👉 ВЗМАХ ВПРАВО: СЛЕДУЮЩЕЕ", () => openApp(curIdx + 1));
-          else triggerGesture("👈 ВЗМАХ ВЛЕВО: ПРЕДЫДУЩЕЕ", () => openApp(curIdx - 1));
-        } else if (Math.abs(dy) > 0.14) {
-          if (dy > 0) triggerGesture("👇 ВЗМАХ ВНИЗ: СКРОЛЛ", () => sidebarEl.scrollBy({ top: 140, behavior: "smooth" }));
-          else triggerGesture("👆 ВЗМАХ ВВЕРХ: СКРОЛЛ", () => sidebarEl.scrollBy({ top: -140, behavior: "smooth" }));
+
+      if (prevHandX !== null && prevHandY !== null){
+        const dx = hx - prevHandX, dy = hy - prevHandY;
+        const adx = Math.abs(dx), ady = Math.abs(dy);
+
+        if (adx > 0.12 && adx > ady * 1.4){
+          if (dx > 0) fireGesture("swipeR", "👉 ВПРАВО → СЛЕДУЮЩЕЕ", ()=>openApp(curIdx + 1));
+          else        fireGesture("swipeL", "👈 ВЛЕВО ← ПРЕДЫДУЩЕЕ",  ()=>openApp(curIdx - 1));
+        } else if (ady > 0.12 && ady > adx * 1.4){
+          if (dy > 0) fireGesture("swipeD", "👇 ВНИЗ: СКРОЛЛ",
+                                  ()=>sidebarEl.scrollBy({top: 140, behavior:"smooth"}));
+          else        fireGesture("swipeU", "👆 ВВЕРХ: СКРОЛЛ",
+                                  ()=>sidebarEl.scrollBy({top:-140, behavior:"smooth"}));
         }
       }
       prevHandX = hx;
       prevHandY = hy;
+      prevHandCount = 1;
     }
 
-    async function initModels() {
-      const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-      const fileset = await vision.FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-      faceLandmarker = await vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numFaces: 1
-      });
-      handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 2
-      });
+    /* ============== Модели (кэш + GPU→CPU fallback) ============== */
+    async function ensureModels(onProgress){
+      if (faceLandmarker && handLandmarker) return;
+      if (modelsPromise) return modelsPromise;
+
+      modelsPromise = (async ()=>{
+        onProgress?.("Загрузка библиотеки...");
+        if (!visionMod) visionMod = await import(VISION_URL);
+
+        onProgress?.("Загрузка WASM...");
+        if (!fileset) fileset = await visionMod.FilesetResolver.forVisionTasks(WASM_URL);
+
+        onProgress?.("Загрузка моделей...");
+        const [face, hand] = await Promise.all([
+          createLandmarker(visionMod.FaceLandmarker, fileset, FACE_MODEL, 1, "face"),
+          createLandmarker(visionMod.HandLandmarker, fileset, HAND_MODEL, 2, "hand")
+        ]);
+        faceLandmarker = face;
+        handLandmarker = hand;
+      })();
+
+      try { await modelsPromise; }
+      catch(e){ modelsPromise = null; throw e; }
     }
 
-    let lastTs = 0;
-    function loop() {
+    async function createLandmarker(Cls, fs, modelPath, num, label){
+      const delegates = ["GPU", "CPU"];
+      let lastErr;
+      for (const delegate of delegates){
+        try {
+          return await Cls.createFromOptions(fs, {
+            baseOptions: { modelAssetPath: modelPath, delegate },
+            runningMode: "VIDEO",
+            ...(label === "face" ? { numFaces: num } : { numHands: num })
+          });
+        } catch(e){
+          lastErr = e;
+          console.warn(`[${label}] init failed with ${delegate}, try next...`, e);
+        }
+      }
+      throw lastErr || new Error(`${label} init failed`);
+    }
+
+    /* ============== Главный цикл ============== */
+    function loop(){
       if (!stream) return;
-      const now = performance.now();
-      if (video.readyState >= 2 && now - lastTs > 85) {
-        lastTs = now;
-        const ctx = overlay.getContext("2d");
-        overlay.width = video.videoWidth || 320;
-        overlay.height = video.videoHeight || 240;
-        ctx.clearRect(0, 0, overlay.width, overlay.height);
+      rafId = requestAnimationFrame(loop);
 
-        if (faceLandmarker) {
+      if (processing) return;
+      const now = performance.now();
+      if (now - lastTs < frameTime) return;
+      if (video.readyState < 2) return;
+
+      lastTs = now;
+      processing = true;
+      const t0 = performance.now();
+
+      try {
+        const ctx = overlay.getContext("2d");
+        const w = video.videoWidth || 320;
+        const h = video.videoHeight || 240;
+        if (overlay.width !== w)  overlay.width  = w;
+        if (overlay.height !== h) overlay.height = h;
+        ctx.clearRect(0, 0, w, h);
+
+        // --- Лицо / взгляд ---
+        if (faceLandmarker){
           const fRes = faceLandmarker.detectForVideo(video, now);
           const lm = fRes.faceLandmarks?.[0];
-          if (lm) {
+          if (lm){
             statusFace.textContent = "Взгляд: захвачен";
             statusFace.className = "badge ok";
-            const p = lm[468] || lm[168];
-            updateGaze(1 - p.x, p.y);
+            const gp = getGazePoint(lm);
+            if (gp) updateGaze(1 - gp.x, gp.y);
           } else {
             statusFace.textContent = "Взгляд: нет лица";
             statusFace.className = "badge warn";
           }
         }
 
-        if (handLandmarker) {
+        // --- Руки ---
+        if (handLandmarker){
           const hRes = handLandmarker.detectForVideo(video, now);
           processHands(hRes.landmarks);
-          // Рисуем точки суставов на мини-камере
+
           ctx.fillStyle = "#f59e0b";
-          for (const hand of (hRes.landmarks || [])) {
-            for (const pt of hand) {
+          for (const hand of (hRes.landmarks || [])){
+            for (const pt of hand){
               ctx.beginPath();
-              ctx.arc(pt.x * overlay.width, pt.y * overlay.height, 3, 0, Math.PI * 2);
+              ctx.arc(pt.x * w, pt.y * h, 3, 0, Math.PI * 2);
               ctx.fill();
             }
           }
         }
+      } catch(e){
+        console.warn("detect error", e);
+      } finally {
+        processing = false;
+        // Адаптивный шаг: не чаще 16 fps, но подстраивается под скорость устройства
+        const detectMs = performance.now() - t0;
+        frameTime = Math.max(60, Math.min(200, detectMs * 1.5));
       }
-      rafId = requestAnimationFrame(loop);
     }
 
-    document.getElementById("startBtn").onclick = async (e) => {
-      if (stream) {
-        cancelAnimationFrame(rafId);
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-        e.target.classList.remove("on");
-        e.target.textContent = "Включить HUD (Камера)";
-        reticleEl.style.display = "none";
-        handLEl.style.display = "none";
-        handREl.style.display = "none";
-        return;
-      }
+    /* ============== Камера ============== */
+    async function startHud(){
+      if (stream){ stopHud(); return; }
+
+      startBtn.disabled = true;
+      startBtn.textContent = "Запуск камеры...";
+
       try {
-        e.target.textContent = "Загрузка моделей...";
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: {
+            facingMode: "user",
+            width:  { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30 }
+          },
           audio: false
         });
         video.srcObject = stream;
         await video.play();
-        document.getElementById("camBox").classList.add("show");
-        await initModels();
-        e.target.classList.add("on");
-        e.target.textContent = "HUD Активен (Выкл)";
-        showToast("J.A.R.V.I.S. HUD ГОТОВ");
-        loop();
-      } catch (err) {
-        e.target.textContent = "Включить HUD (Камера)";
-        showToast("Ошибка камеры / HTTPS");
-      }
-    };
 
-    document.getElementById("previewBtn").onclick = () => document.getElementById("camBox").classList.toggle("show");
-    document.getElementById("expandBtn").onclick = () => hudGrid.classList.toggle("expanded");
-    document.getElementById("extBtn").onclick = () => {
+        // Показываем окошко камеры (opacity, НЕ display:none — чтобы поток не прерывался)
+        camBox.classList.add("show");
+
+        await ensureModels(msg => { startBtn.textContent = msg; });
+
+        startBtn.disabled = false;
+        startBtn.classList.add("on");
+        startBtn.textContent = "HUD Активен (Выкл)";
+        showToast("J.A.R.V.I.S. HUD ГОТОВ");
+
+        lastTs = 0;
+        processing = false;
+        frameTime = 60;
+        loop();
+      } catch(err){
+        console.error("startHud error", err);
+        startBtn.disabled = false;
+        startBtn.textContent = "Включить HUD (Камера)";
+        if (stream){
+          stream.getTracks().forEach(t=>t.stop());
+          stream = null;
+        }
+        const reason =
+          err?.name === "NotAllowedError" ? "Нет доступа к камере" :
+          err?.name === "NotFoundError"   ? "Камера не найдена" :
+          "Ошибка запуска";
+        showToast(reason + " — нужен HTTPS + разрешение");
+      }
+    }
+
+    function stopHud(){
+      if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+      if (stream){
+        stream.getTracks().forEach(t=>t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      startBtn.classList.remove("on");
+      startBtn.disabled = false;
+      startBtn.textContent = "Включить HUD (Камера)";
+      reticleEl.style.display = "none";
+      handLEl.style.display = "none";
+      handREl.style.display = "none";
+      statusFace.textContent = "Взгляд: ожидание";
+      statusFace.className = "badge";
+      statusHand.textContent = "Руки: ожидание";
+      statusHand.className = "badge";
+      resetHandState();
+      processing = false;
+    }
+
+    /* ============== Подключение ============== */
+    startBtn.addEventListener("click", startHud);
+    document.getElementById("previewBtn").addEventListener("click",
+      ()=>camBox.classList.toggle("show"));
+    document.getElementById("expandBtn").addEventListener("click",
+      ()=>hudGrid.classList.toggle("expanded"));
+    extBtn.addEventListener("click", ()=>{
       const app = APPS[curIdx];
       if (app?.url) window.open(app.url, "_blank", "noopener,noreferrer");
-    };
+    });
 
     renderSidebar();
     openApp(0);
