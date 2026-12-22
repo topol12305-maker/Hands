@@ -3,22 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>STARK HUD — Gaze & Air Gestures</title>
+  <title>STARK MOCAP — Motion Capture</title>
   <style>
-    :root {
+    :root{
       --bg:#050a12; --hud:#0b1626; --cyan:#38bdf8; --cyan-glow:rgba(56,189,248,.35);
       --gold:#f59e0b; --ok:#34d399; --err:#f87171; --text:#e0f2fe; --muted:#7dd3fc;
     }
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{height:100%}
     body{
       margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;
-      background:radial-gradient(circle at 50% 20%,#0b1d36 0%,var(--bg) 70%);
-      color:var(--text);font-family:system-ui,-apple-system,sans-serif;overflow-x:hidden;
+      background:radial-gradient(circle at 50% 30%,#0b1d36 0%,var(--bg) 70%);
+      color:var(--text);font-family:system-ui,-apple-system,sans-serif;overflow:hidden;
     }
+
     header{
       display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;
-      background:rgba(11,22,38,.9);border-bottom:1px solid rgba(56,189,248,.35);
-      backdrop-filter:blur(8px);
+      background:rgba(11,22,38,.92);border-bottom:1px solid rgba(56,189,248,.35);
+      backdrop-filter:blur(8px);z-index:30;
     }
     button,select{
       background:rgba(15,31,54,.95);color:var(--text);
@@ -27,454 +29,879 @@
       transition:background .15s,box-shadow .15s,opacity .15s;
     }
     button:disabled{opacity:.6;cursor:progress}
-    button.on{background:var(--cyan);color:#04101d;font-weight:700;box-shadow:0 0 14px var(--cyan-glow)}
+    button.on{background:var(--cyan);color:#04101d;font-weight:700;
+      box-shadow:0 0 14px var(--cyan-glow)}
     .badge{font-size:12px;padding:4px 10px;border-radius:999px;
       border:1px solid rgba(56,189,248,.35);color:var(--muted)}
     .badge.ok{border-color:var(--ok);color:var(--ok)}
     .badge.warn{border-color:var(--gold);color:var(--gold)}
 
-    .hud-grid{display:grid;grid-template-columns:280px 1fr;gap:12px;padding:12px;
-      transition:grid-template-columns .25s ease}
-    .hud-grid.expanded{grid-template-columns:1fr}
-    .hud-grid.expanded .sidebar{display:none}
-    @media (max-width:780px){.hud-grid{grid-template-columns:1fr}}
+    /* === Сцена === */
+    #stageWrap{position:relative;overflow:hidden;min-height:0}
+    #stage{
+      position:absolute;inset:0;width:100%;height:100%;display:block;
+      background:#02060e;
+    }
 
-    .panel{background:rgba(11,22,38,.78);border:1px solid rgba(56,189,248,.4);
-      border-radius:16px;padding:12px;box-shadow:inset 0 0 20px rgba(56,189,248,.08)}
-    .sidebar{display:grid;gap:8px;max-height:300px;overflow:auto;align-content:start}
-    .card{padding:12px;border-radius:12px;background:rgba(16,34,58,.85);
-      border:1px solid rgba(56,189,248,.25);transition:.15s;cursor:pointer}
-    .card.focused{border-color:var(--gold);box-shadow:0 0 14px rgba(245,158,11,.4);transform:scale(1.01)}
-    .card.active{border-color:var(--cyan);background:rgba(23,52,88,.95)}
+    /* === Большая камера === */
+    #camBox{
+      position:absolute;right:16px;bottom:16px;
+      border-radius:14px;overflow:hidden;
+      border:2px solid var(--cyan);background:#000;
+      box-shadow:0 0 30px rgba(56,189,248,.5);
+      z-index:20;transition:width .25s,height .25s,opacity .2s;
+      width:280px;height:210px;
+    }
+    #camBox.small{width:160px;height:120px}
+    #camBox.large{width:360px;height:270px}
+    #camBox.full{width:100%;height:100%;right:0;bottom:0;border-radius:0;z-index:25}
+    #camBox.hidden{opacity:0;pointer-events:none;transform:scale(.9)}
+    #camBox video{
+      width:100%;height:100%;object-fit:cover;display:block;
+      transform:scaleX(-1);
+    }
+    #camBox .rec{
+      position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:6px;
+      font-size:11px;font-weight:700;color:#fff;letter-spacing:.5px;
+      background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px;
+      backdrop-filter:blur(4px);pointer-events:none;
+    }
+    #camBox .rec::before{
+      content:"";width:8px;height:8px;border-radius:50%;background:#ef4444;
+      animation:pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
-    .stage{display:flex;flex-direction:column;gap:10px;min-height:240px}
-    .stage-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-    iframe{width:100%;height:320px;border:0;border-radius:12px;display:none;background:#03070c}
-    iframe.show{display:block}
-    textarea{width:100%;min-height:140px;background:#07111e;color:var(--text);
-      border:1px solid rgba(56,189,248,.4);border-radius:10px;padding:10px;font-size:15px;
-      font-family:inherit;resize:vertical}
+    /* === Чипы персонажей === */
+    #charChips{
+      position:absolute;left:0;right:0;bottom:0;padding:10px 12px;
+      display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;
+      background:linear-gradient(to top,rgba(5,15,28,.92),rgba(5,15,28,0));
+      scrollbar-width:thin;z-index:15;
+    }
+    #charChips::-webkit-scrollbar{height:6px}
+    #charChips::-webkit-scrollbar-thumb{background:rgba(56,189,248,.5);border-radius:3px}
+    .chip{
+      flex:0 0 auto;display:flex;align-items:center;gap:6px;
+      padding:8px 12px;border-radius:12px;
+      background:rgba(15,31,54,.85);border:1px solid rgba(56,189,248,.35);
+      color:var(--text);font-size:13px;cursor:pointer;
+      white-space:nowrap;transition:.15s;
+    }
+    .chip:hover{border-color:var(--cyan);background:rgba(23,52,88,.9)}
+    .chip.active{
+      border-color:var(--gold);background:rgba(245,158,11,.15);
+      color:var(--gold);font-weight:700;
+      box-shadow:0 0 12px rgba(245,158,11,.35);
+    }
+    .chip .emo{font-size:18px;line-height:1}
 
-    #gestureToast{position:fixed;top:72px;left:50%;transform:translateX(-50%);
-      padding:8px 18px;border-radius:999px;font-weight:700;letter-spacing:.5px;
-      background:rgba(5,15,28,.92);border:1px solid var(--gold);color:var(--gold);
-      box-shadow:0 0 20px rgba(245,158,11,.4);z-index:60;opacity:0;transition:opacity .2s;
-      pointer-events:none;white-space:nowrap}
-    #gestureToast.show{opacity:1}
-
-    #gazeReticle{position:fixed;width:54px;height:54px;border-radius:50%;
-      border:2px dashed var(--cyan);box-shadow:0 0 14px var(--cyan-glow);
-      transform:translate(-50%,-50%);pointer-events:none;z-index:80;display:none}
-    .hand-dot{position:fixed;width:26px;height:26px;border-radius:50%;
-      border:2px solid var(--gold);background:rgba(245,158,11,.25);
-      transform:translate(-50%,-50%);pointer-events:none;z-index:79;display:none;
-      transition:background .1s,border-color .1s}
-    .hand-dot.active{background:rgba(56,189,248,.5);border-color:var(--cyan)}
-
-    /* Ключевой фикс: opacity вместо display:none — видео НЕ останавливается при скрытии */
-    .cam-box{position:fixed;right:12px;bottom:72px;width:140px;height:186px;
-      border-radius:14px;overflow:hidden;border:1px solid var(--cyan);
-      background:#03070c;z-index:50;
-      opacity:0;transform:scale(.96);pointer-events:none;
-      transition:opacity .2s ease,transform .2s ease}
-    .cam-box.show{opacity:1;transform:scale(1);pointer-events:auto}
-    .cam-box video,.cam-box canvas{position:absolute;inset:0;width:100%;height:100%;
-      object-fit:cover;transform:scaleX(-1)}
-
-    footer{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
+    footer{
+      display:flex;flex-wrap:wrap;justify-content:center;gap:14px;
       padding:8px 12px;background:rgba(11,22,38,.92);
-      border-top:1px solid rgba(56,189,248,.35);font-size:12px;color:var(--muted)}
-    footer span strong{color:var(--gold)}
+      border-top:1px solid rgba(56,189,248,.35);
+      font-size:12px;color:var(--muted);z-index:30;
+    }
+    footer strong{color:var(--gold)}
+
+    #loadingHint{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      color:var(--muted);font-size:15px;pointer-events:none;z-index:5;
+      text-align:center;padding:20px;line-height:1.6;
+    }
+    #loadingHint .big{font-size:48px;display:block;margin-bottom:12px;opacity:.6}
+    @media (max-width:640px){
+      #camBox.large{width:240px;height:180px}
+      #camBox{width:200px;height:150px}
+    }
   </style>
 </head>
 <body>
-  <div id="gestureToast">ЖЕСТ РАСПОЗНАН</div>
-  <div id="gazeReticle"></div>
-  <div id="handL" class="hand-dot"></div>
-  <div id="handR" class="hand-dot"></div>
-
-  <div id="camBox" class="cam-box">
-    <video id="video" playsinline autoplay muted></video>
-    <canvas id="overlay"></canvas>
-  </div>
-
   <header>
-    <button id="startBtn">Включить HUD (Камера)</button>
-    <button id="previewBtn">Окно камеры</button>
-    <button id="expandBtn">Раздвинуть / Свернуть</button>
-    <span id="statusFace" class="badge">Взгляд: ожидание</span>
-    <span id="statusHand" class="badge">Руки: ожидание</span>
+    <button id="startBtn">▶ Включить захват</button>
+    <select id="qualitySelect" title="Модель распознавания">
+      <option value="lite">⚡ Быстро (lite)</option>
+      <option value="full" selected>⚖ Баланс (full)</option>
+      <option value="heavy">🎯 Точно (heavy)</option>
+    </select>
+    <button id="mirrorBtn" class="on" title="Отразить">🪞 Зеркало</button>
+    <button id="camSizeBtn" title="Размер камеры">📷 Камера</button>
+    <button id="skelBtn" title="Показать скелет">🦴 Скелет</button>
+    <span id="status" class="badge">Ожидание</span>
   </header>
 
-  <div id="hudGrid" class="hud-grid">
-    <div id="sidebar" class="panel sidebar"></div>
-    <div class="panel stage">
-      <div class="stage-head">
-        <strong id="stageTitle">J.A.R.V.I.S. Workspace</strong>
-        <button id="extBtn">Открыть отдельно ↗</button>
+  <main id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="loadingHint">
+      <div>
+        <span class="big">🕹</span>
+        Нажми «Включить захват» —<br>и персонаж начнёт повторять твои движения.
       </div>
-      <iframe id="frame" referrerpolicy="no-referrer"></iframe>
-      <div id="stageBody"></div>
     </div>
-  </div>
+
+    <div id="camBox" class="hidden">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="rec">REC</div>
+    </div>
+
+    <div id="charChips"></div>
+  </main>
 
   <footer>
-    <span><strong>↔ Раздвинуть 2 руки:</strong> развернуть</span>
-    <span><strong>→← Свести руки:</strong> свернуть</span>
-    <span><strong>👋 Взмах влево/вправо:</strong> след./пред.</span>
-    <span><strong>↕ Взмах вверх/вниз:</strong> скролл</span>
-    <span><strong>✊ Кулак/щипок:</strong> клик по взгляду</span>
+    <span><strong>Полный захват тела</strong> — 33 точки MediaPipe Pose</span>
+    <span><strong>Персонажи</strong> — процедурная отрисовка на canvas</span>
+    <span><strong>Управление</strong> — качество модели, зеркало, размер камеры</span>
   </footer>
 
   <script type="module">
-    /* ============== Данные ============== */
-    const APPS = [
-      { id:"notes", title:"Голографический блокнот", kind:"notes" },
-      { id:"wiki",  title:"База знаний (Wikipedia)", kind:"embed",
-        url:"https://ru.wikipedia.org/wiki/Заглавная_страница" },
-      { id:"map",   title:"Тактическая карта (OSM)", kind:"embed",
-        url:"https://www.openstreetmap.org/export/embed.html?bbox=30.10%2C59.75%2C30.75%2C60.10&layer=mapnik" },
-      { id:"yt", title:"YouTube",      kind:"external", url:"https://m.youtube.com" },
-      { id:"tg", title:"Telegram Web", kind:"external", url:"https://web.telegram.org" },
-      { id:"gh", title:"GitHub",       kind:"external", url:"https://github.com" }
+    /* =========================================================
+       1. КОНФИГ
+       ========================================================= */
+    const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+    const WASM_URL   = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+    const POSE_MODELS = {
+      lite:  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      full:  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+      heavy: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task"
+    };
+
+    /* =========================================================
+       2. ПЕРСОНАЖИ (процедурные)
+       ========================================================= */
+    const CHARACTERS = [
+      { id:"ironman",   emoji:"🤖", name:"Железный человек",
+        body:"#b91c1c", body2:"#dc2626", accent:"#f59e0b",
+        eye:"#38bdf8", glow:"#38bdf8", style:"helmet", cape:false },
+      { id:"spiderman", emoji:"🕷️", name:"Человек-паук",
+        body:"#dc2626", body2:"#ef4444", accent:"#1e3a8a",
+        eye:"#ffffff", glow:"#ffffff", style:"mask", cape:false },
+      { id:"batman",    emoji:"🦇", name:"Бэтмен",
+        body:"#111827", body2:"#1f2937", accent:"#facc15",
+        eye:"#ffffff", glow:"#facc15", style:"bat", cape:true },
+      { id:"superman",  emoji:"🦸", name:"Супермен",
+        body:"#1e40af", body2:"#2563eb", accent:"#dc2626",
+        eye:"#000000", glow:"#dc2626", style:"super", cape:true },
+      { id:"ninja",     emoji:"🥷", name:"Ниндзя",
+        body:"#111827", body2:"#1f2937", accent:"#10b981",
+        eye:"#10b981", glow:"#10b981", style:"ninja", cape:false },
+      { id:"robot",     emoji:"⚙️", name:"Робот",
+        body:"#64748b", body2:"#94a3b8", accent:"#38bdf8",
+        eye:"#38bdf8", glow:"#38bdf8", style:"robot", cape:false },
+      { id:"skeleton",  emoji:"💀", name:"Скелет",
+        body:"#f8fafc", body2:"#e2e8f0", accent:"#94a3b8",
+        eye:"#0f172a", glow:"#f59e0b", style:"skull", cape:false },
+      { id:"hulk",      emoji:"💪", name:"Халк",
+        body:"#22c55e", body2:"#16a34a", accent:"#14532d",
+        eye:"#000000", glow:"#22c55e", style:"hulk", cape:false, sizeMul:1.15 },
+      { id:"astronaut", emoji:"👨‍🚀", name:"Космонавт",
+        body:"#f1f5f9", body2:"#e2e8f0", accent:"#3b82f6",
+        eye:"#0f172a", glow:"#3b82f6", style:"visor", cape:false },
+      { id:"shadow",    emoji:"👤", name:"Тень",
+        body:"#0b1220", body2:"#1e293b", accent:"#f59e0b",
+        eye:"#f59e0b", glow:"#f59e0b", style:"plain", cape:false }
     ];
 
-    const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-    const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-    const WASM_URL   = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-    const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+    /* =========================================================
+       3. СОСТОЯНИЕ
+       ========================================================= */
+    let stream = null;
+    let rafId = null;
+    let poseLandmarker = null;
+    let modelQuality = "full";
+    let modelsPromise = null;
+    let fileset = null;
+    let visionMod = null;
 
-    /* ============== Состояние ============== */
-    let curIdx = 0, focusedCardIdx = 0;
+    let currentChar = CHARACTERS[0];
+    let mirror = true;
+    let showSkeleton = false;
+    let camState = "hidden";     // hidden | small | large | full
+    let canvasW = 0, canvasH = 0;
 
-    let stream = null, rafId = null;
-    let processing = false, lastTs = 0;
-    let frameTime = 60;                 // адаптивный шаг (мс)
+    let processing = false;
+    let lastTs = 0;
+    let frameTime = 66;
+    let lastPose = null;
+    let lastPoseTime = 0;
+    let lastStatus = "";
 
-    let visionMod = null, fileset = null;
-    let faceLandmarker = null, handLandmarker = null;
-    let modelsPromise = null;           // кэш моделей между включениями
+    const smoothed = {};         // idx -> {x,y,z}
+    const IDLE_POSE = makeIdlePose();
 
-    const gestureCooldowns = {};
-    const COOLDOWN_MS = 700;
+    /* =========================================================
+       4. DOM
+       ========================================================= */
+    const canvas   = document.getElementById("stage");
+    const ctx      = canvas.getContext("2d");
+    const video    = document.getElementById("video");
+    const camBox   = document.getElementById("camBox");
+    const charChips= document.getElementById("charChips");
+    const startBtn = document.getElementById("startBtn");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const mirrorBtn = document.getElementById("mirrorBtn");
+    const camSizeBtn = document.getElementById("camSizeBtn");
+    const skelBtn  = document.getElementById("skelBtn");
+    const statusEl = document.getElementById("status");
+    const hintEl   = document.getElementById("loadingHint");
 
-    // Сглаживание взгляда
-    const gazeSmooth = { x: innerWidth/2, y: innerHeight/2 };
-
-    // Трекинг жестов
-    let spreadZone = "mid";             // "expand" | "collapse" | "mid"
-    let prevHandCount = 0;
-    let fistFrames = 0;
-    let prevHandX = null, prevHandY = null;
-
-    /* ============== DOM ============== */
-    const sidebarEl  = document.getElementById("sidebar");
-    const stageTitle = document.getElementById("stageTitle");
-    const stageBody  = document.getElementById("stageBody");
-    const frameEl    = document.getElementById("frame");
-    const hudGrid    = document.getElementById("hudGrid");
-    const toastEl    = document.getElementById("gestureToast");
-    const reticleEl  = document.getElementById("gazeReticle");
-    const handLEl    = document.getElementById("handL");
-    const handREl    = document.getElementById("handR");
-    const statusFace = document.getElementById("statusFace");
-    const statusHand = document.getElementById("statusHand");
-    const camBox     = document.getElementById("camBox");
-    const video      = document.getElementById("video");
-    const overlay    = document.getElementById("overlay");
-    const startBtn   = document.getElementById("startBtn");
-    const extBtn     = document.getElementById("extBtn");
-
-    /* ============== UI ============== */
-    function showToast(text){
-      toastEl.textContent = text;
-      toastEl.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(()=>toastEl.classList.remove("show"), 1000);
+    /* =========================================================
+       5. УТИЛИТЫ
+       ========================================================= */
+    function makeIdlePose(){
+      const p = Array.from({length:33}, ()=>({x:0.5,y:0.5,z:0,visibility:0}));
+      const put = (i,x,y,v=0.95)=>{ p[i]={x,y,z:0,visibility:v}; };
+      put(0, 0.50, 0.15);
+      put(11,0.42, 0.30); put(12,0.58, 0.30);
+      put(13,0.38, 0.45); put(14,0.62, 0.45);
+      put(15,0.36, 0.60); put(16,0.64, 0.60);
+      put(23,0.45, 0.55); put(24,0.55, 0.55);
+      put(25,0.44, 0.75); put(26,0.56, 0.75);
+      put(27,0.43, 0.95); put(28,0.57, 0.95);
+      return p;
     }
 
-    function renderSidebar(){
-      sidebarEl.replaceChildren();
-      APPS.forEach((app,i)=>{
-        const div = document.createElement("div");
-        div.className = "card"
-          + (i===curIdx ? " active":"")
-          + (i===focusedCardIdx ? " focused":"");
-        div.dataset.idx = String(i);
-        const s = document.createElement("strong"); s.textContent = app.title;
-        const sub = document.createElement("div");
-        sub.style.cssText="font-size:12px;color:#7dd3fc;margin-top:4px;";
-        sub.textContent = app.kind;
-        div.append(s, sub);
-        div.addEventListener("click", ()=>openApp(i));
-        sidebarEl.appendChild(div);
-      });
+    function setStatus(text, kind=""){
+      if (text === lastStatus) return;
+      lastStatus = text;
+      statusEl.textContent = text;
+      statusEl.className = "badge" + (kind ? " " + kind : "");
     }
 
-    function setFocus(idx){
-      if (idx === focusedCardIdx) return;
-      focusedCardIdx = idx;
-      [...sidebarEl.children].forEach((el,i)=>{
-        el.classList.toggle("focused", i===idx);
-      });
+    function smooth(i, p, alpha=0.45){
+      if (!smoothed[i]) smoothed[i] = { x:p.x, y:p.y, z:p.z||0 };
+      const s = smoothed[i];
+      s.x += alpha * (p.x - s.x);
+      s.y += alpha * (p.y - s.y);
+      s.z += alpha * ((p.z||0) - s.z);
+      return s;
     }
 
-    function openApp(idx){
-      curIdx = (idx + APPS.length) % APPS.length;
-      focusedCardIdx = curIdx;
-      const app = APPS[curIdx];
-      stageTitle.textContent = app.title;
-      renderSidebar();
+    /* =========================================================
+       6. CANVAS
+       ========================================================= */
+    function resizeCanvas(){
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width  = Math.max(1, Math.round(rect.width  * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvasW = rect.width;
+      canvasH = rect.height;
+    }
+    new ResizeObserver(resizeCanvas).observe(canvas);
+    window.addEventListener("orientationchange", ()=>setTimeout(resizeCanvas,200));
 
-      if (app.kind === "embed"){
-        stageBody.replaceChildren();
-        stageBody.style.display = "none";
-        frameEl.classList.add("show");
-        frameEl.src = app.url;
-        return;
+    /* =========================================================
+       7. ФОН
+       ========================================================= */
+    function drawBackground(){
+      const W = canvasW, H = canvasH;
+      // градиент
+      const g = ctx.createRadialGradient(W/2, H*0.25, 40, W/2, H*0.6, H*0.9);
+      g.addColorStop(0, "#0a1a30");
+      g.addColorStop(1, "#02060e");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // пол-сетка (перспектива)
+      const horizon = H * 0.72;
+      ctx.strokeStyle = "rgba(56,189,248,0.12)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 8; i++){
+        const t = i / 8;
+        const y = horizon + (H - horizon) * (t*t);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
       }
-      frameEl.classList.remove("show");
-      frameEl.removeAttribute("src");
-      stageBody.style.display = "block";
-
-      if (app.kind === "notes"){
-        const val = localStorage.getItem("stark_notes") || "";
-        const ta = document.createElement("textarea");
-        ta.placeholder = "Надиктуй или запиши задачу...";
-        ta.value = val;
-        ta.addEventListener("input", e => localStorage.setItem("stark_notes", e.target.value));
-        stageBody.replaceChildren(ta);
-      } else {
-        const p = document.createElement("p");
-        p.style.cssText="color:#7dd3fc;font-size:14px;line-height:1.5;";
-        p.textContent = `Внешний модуль «${app.title}» готов. Открой его кнопкой «Открыть отдельно ↗» или раздвинь руки для полноэкранного режима.`;
-        stageBody.replaceChildren(p);
+      for (let i = -6; i <= 6; i++){
+        ctx.beginPath();
+        ctx.moveTo(W/2 + i*W*0.09, horizon);
+        ctx.lineTo(W/2 + i*W*0.30, H);
+        ctx.stroke();
       }
+      // горизонт
+      ctx.strokeStyle = "rgba(56,189,248,0.25)";
+      ctx.beginPath();
+      ctx.moveTo(0, horizon); ctx.lineTo(W, horizon);
+      ctx.stroke();
     }
 
-    /* ============== Геометрия ============== */
-    function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
-    function handSize(h){ return dist(h[0], h[9]) || 0.1; }
+    /* =========================================================
+       8. ОТРИСОВКА ПЕРСОНАЖА
+       ========================================================= */
+    function renderCharacter(pose){
+      const W = canvasW, H = canvasH;
+      if (!W || !H) return;
+      drawBackground();
 
-    function isFist(h){
-      const w = h[0], tips=[8,12,16,20], pips=[6,10,14,18];
-      let closed = 0;
-      for (let i=0;i<4;i++){
-        if (dist(h[tips[i]], w) < dist(h[pips[i]], w) * 1.1) closed++;
-      }
-      return closed >= 3;
-    }
-    function isPinch(h){
-      return dist(h[4], h[8]) < handSize(h) * 0.4;
-    }
-    function isOpenPalm(h){
-      const w = h[0], tips=[8,12,16,20], pips=[6,10,14,18];
-      let ext = 0;
-      for (let i=0;i<4;i++){
-        if (dist(h[tips[i]], w) > dist(h[pips[i]], w) * 1.15) ext++;
-      }
-      return ext >= 4;
-    }
-
-    /* ============== Жесты: дебаунс ============== */
-    function gestureReady(key){
-      const now = performance.now();
-      return now - (gestureCooldowns[key] || 0) >= COOLDOWN_MS;
-    }
-    function fireGesture(key, toast, fn){
-      if (!gestureReady(key)) return false;
-      gestureCooldowns[key] = performance.now();
-      showToast(toast);
-      fn();
-      return true;
-    }
-
-    /* ============== Взгляд ============== */
-    function getGazePoint(lm){
-      // Приоритет — зрачки (478-точечная модель)
-      const lI = lm[468], rI = lm[473];
-      if (lI && rI && lI.x > 0 && lI.x < 1 && rI.x > 0 && rI.x < 1){
-        return { x:(lI.x + rI.x)/2, y:(lI.y + rI.y)/2 };
-      }
-      // Фолбэк: переносица / кончик носа / центр лица
-      const fb = lm[168] || lm[1] || lm[4] || lm[0];
-      return fb ? { x:fb.x, y:fb.y } : null;
-    }
-
-    function updateGaze(nx, ny){
-      const tx = Math.max(20, Math.min(innerWidth  - 20, nx * innerWidth));
-      const ty = Math.max(20, Math.min(innerHeight - 20, ny * innerHeight));
-      gazeSmooth.x += 0.2 * (tx - gazeSmooth.x);
-      gazeSmooth.y += 0.2 * (ty - gazeSmooth.y);
-
-      reticleEl.style.display = "block";
-      reticleEl.style.left = gazeSmooth.x + "px";
-      reticleEl.style.top  = gazeSmooth.y + "px";
-
-      const el = document.elementFromPoint(gazeSmooth.x, gazeSmooth.y)?.closest(".card");
-      if (el){
-        const idx = Number(el.dataset.idx);
-        if (idx !== focusedCardIdx) setFocus(idx);
-      }
-    }
-
-    /* ============== Обработка рук ============== */
-    function resetHandState(){
-      spreadZone = "mid";
-      fistFrames = 0;
-      prevHandX = prevHandY = null;
-      prevHandCount = 0;
-    }
-
-    function processHands(hands){
-      const count = hands?.length || 0;
-
-      if (count === 0){
-        statusHand.textContent = "Руки: не в кадре";
-        statusHand.className = "badge";
-        handLEl.style.display = "none";
-        handREl.style.display = "none";
-        resetHandState();
-        return;
+      // ==== 1. Получаем точки (с фолбэком на idle) ====
+      const S = new Array(33);
+      for (let i = 0; i < 33; i++){
+        const src = pose && pose[i] && pose[i].visibility >= 0.25
+                    ? pose[i]
+                    : IDLE_POSE[i];
+        S[i] = smooth(i, src, pose ? 0.45 : 0.25);
       }
 
-      statusHand.textContent = `Руки: ${count} в кадре`;
-      statusHand.className = "badge ok";
+      // ==== 2. Масштаб: по длине торса ====
+      const shY  = (S[11].y + S[12].y) / 2;
+      const hipY = (S[23].y + S[24].y) / 2;
+      const torsoLen = Math.abs(hipY - shY) || 0.25;
+      const targetTorso = H * 0.28;
+      const scale = (targetTorso / torsoLen) * (currentChar.sizeMul || 1);
 
-      // Отрисовка маркеров ладоней (зеркально)
-      const h0 = hands[0][9];
-      handLEl.style.display = "block";
-      handLEl.style.left = ((1 - h0.x) * innerWidth) + "px";
-      handLEl.style.top  = (h0.y * innerHeight) + "px";
+      // ==== 3. Позиция: следим за бёдрами по X, стоим на "полу" ====
+      const hipX = (S[23].x + S[24].x) / 2;
+      const mx = mirror ? 1 - hipX : hipX;
+      // ограничим по горизонтали, чтобы не улетал за край
+      const anchorX = Math.max(W * 0.15, Math.min(W * 0.85, mx * W));
+      const anchorY = H * 0.58;
 
-      if (count >= 2){
-        const h1 = hands[1][9];
-        handREl.style.display = "block";
-        handREl.style.left = ((1 - h1.x) * innerWidth) + "px";
-        handREl.style.top  = (h1.y * innerHeight) + "px";
+      // ==== 4. Функция маппинга ====
+      const refY = hipY;
+      const P = i => {
+        const p = S[i];
+        const dx = mirror ? -(p.x - hipX) : (p.x - hipX);
+        return {
+          x: anchorX + dx * scale,
+          y: anchorY + (p.y - refY) * scale,
+          vis: p.visibility >= 0.25
+        };
+      };
 
-        const anyGrip = isFist(hands[0]) || isFist(hands[1]) ||
-                        isPinch(hands[0]) || isPinch(hands[1]);
-        handLEl.classList.toggle("active", anyGrip);
-        handREl.classList.toggle("active", anyGrip);
+      // ==== 5. Ключевые точки ====
+      const nose = P(0);
+      const lSh  = P(11), rSh  = P(12);
+      const lEl  = P(13), rEl  = P(14);
+      const lWr  = P(15), rWr  = P(16);
+      const lHip = P(23), rHip = P(24);
+      const lKn  = P(25), rKn  = P(26);
+      const lAn  = P(27), rAn  = P(28);
 
-        // Жест "раздвинуть/свести" — по зонам, с гистерезисом
-        const spread = dist(h0, h1);
-        const newZone = spread > 0.5  ? "expand"
-                      : spread < 0.28 ? "collapse"
-                      : "mid";
+      const s = scale / 100;      // коэффициент толщины
+      const armW  = 15 * s;
+      const legW  = 20 * s;
+      const headR = 26 * s;
+      const ch = currentChar;
 
-        if (prevHandCount !== 2){
-          spreadZone = newZone; // baseline без срабатывания
-        } else if (newZone !== spreadZone){
-          if (newZone === "expand")
-            fireGesture("expand", "↔ РАЗДВИНУТЬ: ПОЛНЫЙ ЭКРАН",
-                        ()=>hudGrid.classList.add("expanded"));
-          else if (newZone === "collapse")
-            fireGesture("collapse", "→← СВЕСТИ: ОБЗОР HUD",
-                        ()=>hudGrid.classList.remove("expanded"));
-          spreadZone = newZone;
+      // ==== 6. Тень ====
+      const footY = Math.max(lAn.y, rAn.y, anchorY + 40 * s);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(anchorX, footY + 6 * s, 110 * s, 16 * s, 0, 0, Math.PI*2);
+      ctx.fill();
+
+      // ==== 7. Плащ (если есть) — рисуется позади ====
+      if (ch.cape){
+        drawCape(ch, lSh, rSh, lHip, rHip, anchorX, anchorY, s);
+      }
+
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // ==== 8. Ноги ====
+      ctx.strokeStyle = ch.body;
+      ctx.lineWidth = legW;
+      ctx.beginPath();
+      ctx.moveTo(lHip.x, lHip.y); ctx.lineTo(lKn.x, lKn.y); ctx.lineTo(lAn.x, lAn.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rHip.x, rHip.y); ctx.lineTo(rKn.x, rKn.y); ctx.lineTo(rAn.x, rAn.y);
+      ctx.stroke();
+
+      // Ступни
+      ctx.fillStyle = ch.body2;
+      ctx.beginPath();
+      ctx.ellipse(lAn.x - 4*s, lAn.y + 4*s, legW*0.7, legW*0.4, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(rAn.x + 4*s, rAn.y + 4*s, legW*0.7, legW*0.4, 0, 0, Math.PI*2);
+      ctx.fill();
+
+      // ==== 9. Торс ====
+      ctx.fillStyle = ch.body;
+      ctx.beginPath();
+      ctx.moveTo(lSh.x, lSh.y);
+      ctx.lineTo(rSh.x, rSh.y);
+      ctx.lineTo(rHip.x, rHip.y);
+      ctx.lineTo(lHip.x, lHip.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Акценты на торсе
+      drawChestDetails(ch, lSh, rSh, lHip, rHip, s);
+
+      // ==== 10. Руки ====
+      ctx.strokeStyle = ch.body;
+      ctx.lineWidth = armW;
+      ctx.beginPath();
+      ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y);
+      ctx.stroke();
+
+      // Кисти
+      ctx.fillStyle = ch.body2;
+      ctx.beginPath();
+      ctx.arc(lWr.x, lWr.y, armW*0.55, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(rWr.x, rWr.y, armW*0.55, 0, Math.PI*2);
+      ctx.fill();
+
+      // ==== 11. Шея ====
+      const neckX = (lSh.x + rSh.x) / 2;
+      const neckY = (lSh.y + rSh.y) / 2;
+      ctx.strokeStyle = ch.body;
+      ctx.lineWidth = armW * 0.85;
+      ctx.beginPath();
+      ctx.moveTo(neckX, neckY);
+      ctx.lineTo(nose.x, nose.y + headR * 0.6);
+      ctx.stroke();
+
+      // ==== 12. Голова ====
+      const headY = nose.y - headR * 0.15;
+      ctx.fillStyle = ch.body;
+      ctx.beginPath();
+      ctx.arc(nose.x, headY, headR, 0, Math.PI*2);
+      ctx.fill();
+
+      // ==== 13. Детали головы по стилю ====
+      drawHeadStyle(ch, nose.x, headY, headR, s);
+
+      // ==== 14. Опционально скелет ====
+      if (showSkeleton) drawSkeleton(S, pose);
+    }
+
+    function drawCape(ch, lSh, rSh, lHip, rHip, anchorX, anchorY, s){
+      const cx = (lSh.x + rSh.x + lHip.x + rHip.x) / 4;
+      const topY = Math.min(lSh.y, rSh.y);
+      const botY = Math.max(lHip.y, rHip.y) + 90 * s;
+      const wTop = Math.max(60 * s, Math.abs(lSh.x - rSh.x));
+      const wBot = wTop * 2.1;
+      ctx.fillStyle = ch.accent;
+      ctx.beginPath();
+      ctx.moveTo(cx - wTop, topY);
+      ctx.lineTo(cx + wTop, topY);
+      ctx.quadraticCurveTo(cx + wBot, (topY + botY)/2, cx + wBot*0.8, botY);
+      ctx.lineTo(cx - wBot*0.8, botY);
+      ctx.quadraticCurveTo(cx - wBot, (topY + botY)/2, cx - wTop, topY);
+      ctx.closePath();
+      ctx.fill();
+      // блик
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath();
+      ctx.moveTo(cx - wTop*0.4, topY);
+      ctx.lineTo(cx + wTop*0.1, topY);
+      ctx.lineTo(cx + wTop*0.15, botY*0.98);
+      ctx.lineTo(cx - wTop*0.35, botY*0.98);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawChestDetails(ch, lSh, rSh, lHip, rHip, s){
+      const cx = (lSh.x + rSh.x + lHip.x + rHip.x) / 4;
+      const cy = (lSh.y + rSh.y + lHip.y + rHip.y) / 4;
+      const w = Math.abs(lSh.x - rSh.x) || 60*s;
+
+      if (ch.style === "helmet"){ // арк-реактор
+        ctx.fillStyle = ch.glow;
+        ctx.shadowColor = ch.glow;
+        ctx.shadowBlur = 25 * s / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 12*s, Math.max(10*s, w*0.18), 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      if (ch.style === "super"){ // щит "S"
+        ctx.fillStyle = ch.accent;
+        ctx.beginPath();
+        const r = w * 0.32;
+        // ромбовидный щит
+        ctx.moveTo(cx, cy - r*1.1);
+        ctx.lineTo(cx + r, cy - r*0.4);
+        ctx.lineTo(cx + r*0.7, cy + r*0.7);
+        ctx.lineTo(cx, cy + r*1.1);
+        ctx.lineTo(cx - r*0.7, cy + r*0.7);
+        ctx.lineTo(cx - r, cy - r*0.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.font = `bold ${Math.round(r*1.1)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("S", cx, cy + r*0.05);
+      }
+      if (ch.style === "bat"){ // жёлтый пояс + эмблема
+        ctx.fillStyle = ch.accent;
+        ctx.fillRect(cx - w*0.55, (lHip.y + rHip.y)/2 - 6*s,
+                     w*1.1, 12*s);
+        // эмблема летучая мышь
+        ctx.beginPath();
+        const r = w * 0.28;
+        ctx.moveTo(cx, cy - r*0.4);
+        ctx.quadraticCurveTo(cx + r, cy - r*0.7, cx + r*0.7, cy + r*0.1);
+        ctx.quadraticCurveTo(cx + r*0.3, cy, cx, cy + r*0.3);
+        ctx.quadraticCurveTo(cx - r*0.3, cy, cx - r*0.7, cy + r*0.1);
+        ctx.quadraticCurveTo(cx - r, cy - r*0.7, cx, cy - r*0.4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawHeadStyle(ch, cx, cy, r, s){
+      switch(ch.style){
+        case "helmet": { // Железный человек
+          // маска-лицо
+          ctx.fillStyle = ch.accent;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + r*0.1, r*0.78, r*0.88, 0, 0, Math.PI*2);
+          ctx.fill();
+          // глаза-щели
+          ctx.fillStyle = ch.eye;
+          ctx.shadowColor = ch.glow;
+          ctx.shadowBlur = 15;
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.35, cy - r*0.05, r*0.18, r*0.10, 0.15, 0, Math.PI*2);
+          ctx.ellipse(cx + r*0.35, cy - r*0.05, r*0.18, r*0.10,-0.15, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          // линия рта
+          ctx.strokeStyle = "#7f1d1d";
+          ctx.lineWidth = Math.max(2, 3*s);
+          ctx.beginPath();
+          ctx.moveTo(cx - r*0.25, cy + r*0.4);
+          ctx.lineTo(cx + r*0.25, cy + r*0.4);
+          ctx.stroke();
+          break;
         }
-
-        // Одноручные жесты в этом кадре не обрабатываем
-        fistFrames = 0;
-        prevHandX = prevHandY = null;
-        prevHandCount = 2;
-        return;
-      }
-
-      /* Одна рука */
-      handREl.style.display = "none";
-      handREl.classList.remove("active");
-      spreadZone = "mid"; // сбрасываем двуручный трекинг
-
-      const hand = hands[0];
-      const grip = isFist(hand) || isPinch(hand);
-      handLEl.classList.toggle("active", grip);
-
-      // Захват: 2 подряд кадра (≈120 мс) — защита от дребезга
-      if (grip){
-        fistFrames++;
-        if (fistFrames >= 2){
-          if (fireGesture("click", "✊ ЗАХВАТ: ОТКРЫТЬ ПО ВЗГЛЯДУ",
-                          ()=>openApp(focusedCardIdx))){
-            fistFrames = 0;
+        case "mask": { // Человек-паук
+          ctx.strokeStyle = "rgba(0,0,0,0.35)";
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 8; i++){
+            const a = (Math.PI*2/8) * i + Math.PI/8;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r);
+            ctx.stroke();
           }
+          // глаза
+          ctx.fillStyle = ch.eye;
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.32, cy - r*0.1, r*0.28, r*0.18, -0.3, 0, Math.PI*2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(cx + r*0.32, cy - r*0.1, r*0.28, r*0.18, 0.3, 0, Math.PI*2);
+          ctx.fill();
+          ctx.strokeStyle = "#000";
+          ctx.lineWidth = Math.max(2, 3*s);
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.32, cy - r*0.1, r*0.28, r*0.18, -0.3, 0, Math.PI*2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(cx + r*0.32, cy - r*0.1, r*0.28, r*0.18, 0.3, 0, Math.PI*2);
+          ctx.stroke();
+          break;
         }
-        prevHandX = prevHandY = null;
-        prevHandCount = 1;
-        return;
-      } else {
-        fistFrames = 0;
-      }
-
-      // Свайпы (зеркально)
-      const hx = 1 - h0.x;
-      const hy = h0.y;
-
-      if (prevHandX !== null && prevHandY !== null){
-        const dx = hx - prevHandX, dy = hy - prevHandY;
-        const adx = Math.abs(dx), ady = Math.abs(dy);
-
-        if (adx > 0.12 && adx > ady * 1.4){
-          if (dx > 0) fireGesture("swipeR", "👉 ВПРАВО → СЛЕДУЮЩЕЕ", ()=>openApp(curIdx + 1));
-          else        fireGesture("swipeL", "👈 ВЛЕВО ← ПРЕДЫДУЩЕЕ",  ()=>openApp(curIdx - 1));
-        } else if (ady > 0.12 && ady > adx * 1.4){
-          if (dy > 0) fireGesture("swipeD", "👇 ВНИЗ: СКРОЛЛ",
-                                  ()=>sidebarEl.scrollBy({top: 140, behavior:"smooth"}));
-          else        fireGesture("swipeU", "👆 ВВЕРХ: СКРОЛЛ",
-                                  ()=>sidebarEl.scrollBy({top:-140, behavior:"smooth"}));
+        case "bat": { // Бэтмен — уши + белые глаза
+          // уши
+          ctx.fillStyle = ch.body;
+          ctx.beginPath();
+          ctx.moveTo(cx - r*0.55, cy - r*0.7);
+          ctx.lineTo(cx - r*0.85, cy - r*1.55);
+          ctx.lineTo(cx - r*0.15, cy - r*0.95);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(cx + r*0.55, cy - r*0.7);
+          ctx.lineTo(cx + r*0.85, cy - r*1.55);
+          ctx.lineTo(cx + r*0.15, cy - r*0.95);
+          ctx.closePath();
+          ctx.fill();
+          // глаза
+          ctx.fillStyle = ch.eye;
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.32, cy - r*0.05, r*0.16, r*0.10, 0, 0, Math.PI*2);
+          ctx.ellipse(cx + r*0.32, cy - r*0.05, r*0.16, r*0.10, 0, 0, Math.PI*2);
+          ctx.fill();
+          // подбородок-маска
+          ctx.fillStyle = ch.accent;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + r*0.35, r*0.55, r*0.25, 0, 0, Math.PI*2);
+          ctx.fill();
+          break;
+        }
+        case "super": { // Супермен — чёрные волосы + лицо
+          ctx.fillStyle = "#fcd5b4";
+          ctx.beginPath();
+          ctx.arc(cx, cy + r*0.15, r*0.72, 0, Math.PI*2);
+          ctx.fill();
+          // волосы
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath();
+          ctx.arc(cx, cy - r*0.25, r*0.85, Math.PI, Math.PI*2);
+          ctx.lineTo(cx + r*0.7, cy - r*0.15);
+          ctx.lineTo(cx - r*0.7, cy - r*0.15);
+          ctx.closePath();
+          ctx.fill();
+          // прядь
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - r*0.55, r*0.28, r*0.5, 0, 0, Math.PI*2);
+          ctx.fill();
+          // глаза
+          ctx.fillStyle = ch.eye;
+          ctx.beginPath();
+          ctx.arc(cx - r*0.3, cy + r*0.1, r*0.1, 0, Math.PI*2);
+          ctx.arc(cx + r*0.3, cy + r*0.1, r*0.1, 0, Math.PI*2);
+          ctx.fill();
+          // улыбка
+          ctx.strokeStyle = "#7f1d1d";
+          ctx.lineWidth = Math.max(2, 2.5*s);
+          ctx.beginPath();
+          ctx.arc(cx, cy + r*0.4, r*0.28, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+          break;
+        }
+        case "ninja": { // Ниндзя
+          ctx.fillStyle = ch.body;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r*0.95, 0, Math.PI*2);
+          ctx.fill();
+          // лента для глаз
+          ctx.fillStyle = ch.accent;
+          ctx.fillRect(cx - r*0.88, cy - r*0.35, r*1.76, r*0.55);
+          // глаза
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.32, cy - r*0.05, r*0.14, r*0.09, 0, 0, Math.PI*2);
+          ctx.ellipse(cx + r*0.32, cy - r*0.05, r*0.14, r*0.09, 0, 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = "#000";
+          ctx.beginPath();
+          ctx.arc(cx - r*0.32, cy - r*0.05, r*0.06, 0, Math.PI*2);
+          ctx.arc(cx + r*0.32, cy - r*0.05, r*0.06, 0, Math.PI*2);
+          ctx.fill();
+          // хвостик ленты
+          ctx.strokeStyle = ch.accent;
+          ctx.lineWidth = Math.max(3, 5*s);
+          ctx.beginPath();
+          ctx.moveTo(cx + r*0.75, cy);
+          ctx.quadraticCurveTo(cx + r*1.4, cy - r*0.2, cx + r*1.5, cy + r*0.4);
+          ctx.stroke();
+          break;
+        }
+        case "robot": { // Робот
+          ctx.fillStyle = ch.body2;
+          ctx.fillRect(cx - r*0.85, cy - r*0.9, r*1.7, r*1.8);
+          // визор
+          ctx.fillStyle = ch.eye;
+          ctx.shadowColor = ch.glow;
+          ctx.shadowBlur = 12;
+          ctx.fillRect(cx - r*0.6, cy - r*0.25, r*1.2, r*0.35);
+          ctx.shadowBlur = 0;
+          // антенна
+          ctx.strokeStyle = ch.body;
+          ctx.lineWidth = Math.max(2, 3*s);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - r*0.9);
+          ctx.lineTo(cx, cy - r*1.35);
+          ctx.stroke();
+          ctx.fillStyle = ch.accent;
+          ctx.beginPath();
+          ctx.arc(cx, cy - r*1.42, r*0.16, 0, Math.PI*2);
+          ctx.fill();
+          // болты
+          ctx.fillStyle = ch.accent;
+          ctx.beginPath();
+          ctx.arc(cx - r*0.7, cy + r*0.5, r*0.08, 0, Math.PI*2);
+          ctx.arc(cx + r*0.7, cy + r*0.5, r*0.08, 0, Math.PI*2);
+          ctx.fill();
+          break;
+        }
+        case "skull": { // Скелет
+          // череп чуть уже
+          ctx.fillStyle = ch.body;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - r*0.2, r*0.85, r*0.9, 0, 0, Math.PI*2);
+          ctx.fill();
+          // челюсть
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + r*0.55, r*0.55, r*0.4, 0, 0, Math.PI*2);
+          ctx.fill();
+          // глазницы
+          ctx.fillStyle = ch.eye;
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.35, cy - r*0.1, r*0.22, r*0.28, 0, 0, Math.PI*2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(cx + r*0.35, cy - r*0.1, r*0.22, r*0.28, 0, 0, Math.PI*2);
+          ctx.fill();
+          // нос
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + r*0.15);
+          ctx.lineTo(cx - r*0.1, cy + r*0.35);
+          ctx.lineTo(cx + r*0.1, cy + r*0.35);
+          ctx.closePath();
+          ctx.fill();
+          // зубы
+          ctx.strokeStyle = ch.eye;
+          ctx.lineWidth = Math.max(1, 1.5*s);
+          ctx.beginPath();
+          for (let i = -3; i <= 3; i++){
+            const tx = cx + i * r*0.1;
+            ctx.moveTo(tx, cy + r*0.5);
+            ctx.lineTo(tx, cy + r*0.78);
+          }
+          ctx.stroke();
+          // горизонтальная черта зубов
+          ctx.beginPath();
+          ctx.moveTo(cx - r*0.35, cy + r*0.62);
+          ctx.lineTo(cx + r*0.35, cy + r*0.62);
+          ctx.stroke();
+          break;
+        }
+        case "hulk": { // Халк
+          // брови
+          ctx.strokeStyle = ch.accent;
+          ctx.lineWidth = Math.max(2, 4*s);
+          ctx.beginPath();
+          ctx.moveTo(cx - r*0.55, cy - r*0.35);
+          ctx.lineTo(cx - r*0.1, cy - r*0.15);
+          ctx.moveTo(cx + r*0.55, cy - r*0.35);
+          ctx.lineTo(cx + r*0.1, cy - r*0.15);
+          ctx.stroke();
+          // глаза
+          ctx.fillStyle = ch.eye;
+          ctx.beginPath();
+          ctx.arc(cx - r*0.3, cy - r*0.02, r*0.11, 0, Math.PI*2);
+          ctx.arc(cx + r*0.3, cy - r*0.02, r*0.11, 0, Math.PI*2);
+          ctx.fill();
+          // рот
+          ctx.strokeStyle = ch.accent;
+          ctx.lineWidth = Math.max(2, 3*s);
+          ctx.beginPath();
+          ctx.moveTo(cx - r*0.3, cy + r*0.4);
+          ctx.lineTo(cx + r*0.3, cy + r*0.4);
+          ctx.stroke();
+          break;
+        }
+        case "visor": { // Космонавт — шлем с визором
+          ctx.fillStyle = ch.body2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r*1.08, 0, Math.PI*2);
+          ctx.fill();
+          // стекло
+          ctx.fillStyle = ch.eye;
+          ctx.shadowColor = ch.glow;
+          ctx.shadowBlur = 20;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, r*0.82, r*0.72, 0, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          // блик
+          ctx.fillStyle = "rgba(255,255,255,0.35)";
+          ctx.beginPath();
+          ctx.ellipse(cx - r*0.3, cy - r*0.3, r*0.3, r*0.15, -0.5, 0, Math.PI*2);
+          ctx.fill();
+          break;
+        }
+        default: { // plain / shadow
+          ctx.fillStyle = ch.eye;
+          ctx.shadowColor = ch.glow;
+          ctx.shadowBlur = 15;
+          ctx.beginPath();
+          ctx.arc(cx - r*0.32, cy - r*0.05, r*0.14, 0, Math.PI*2);
+          ctx.arc(cx + r*0.32, cy - r*0.05, r*0.14, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
         }
       }
-      prevHandX = hx;
-      prevHandY = hy;
-      prevHandCount = 1;
     }
 
-    /* ============== Модели (кэш + GPU→CPU fallback) ============== */
-    async function ensureModels(onProgress){
-      if (faceLandmarker && handLandmarker) return;
+    function drawSkeleton(pose, rawPose){
+      // Вспомогательный оверлей поверх — рисуем поверх характерной фигуры
+      const bones = [[11,12],[11,13],[13,15],[12,14],[14,16],
+                     [11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],
+                     [0,11],[0,12]];
+      ctx.strokeStyle = "rgba(56,189,248,0.7)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      for (const [a,b] of bones){
+        const A = rawPose?.[a], B = rawPose?.[b];
+        if (!A || !B) continue;
+        const ax = (mirror ? 1-A.x : A.x) * canvasW;
+        const ay = A.y * canvasH;
+        const bx = (mirror ? 1-B.x : B.x) * canvasW;
+        const by = B.y * canvasH;
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // точки
+      ctx.fillStyle = "#f59e0b";
+      for (let i = 0; i < 33; i++){
+        const p = rawPose?.[i];
+        if (!p || p.visibility < 0.3) continue;
+        const x = (mirror ? 1-p.x : p.x) * canvasW;
+        const y = p.y * canvasH;
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    /* =========================================================
+       9. ЗАГРУЗКА МОДЕЛИ
+       ========================================================= */
+    async function ensureModel(quality){
+      if (poseLandmarker && quality === modelQuality) return;
+      if (poseLandmarker && quality !== modelQuality){
+        // пересоздаём под новое качество
+        try { poseLandmarker.close?.(); } catch(_){}
+        poseLandmarker = null;
+        modelsPromise = null;
+      }
       if (modelsPromise) return modelsPromise;
 
       modelsPromise = (async ()=>{
-        onProgress?.("Загрузка библиотеки...");
+        setStatus("Загрузка библиотеки...");
         if (!visionMod) visionMod = await import(VISION_URL);
-
-        onProgress?.("Загрузка WASM...");
         if (!fileset) fileset = await visionMod.FilesetResolver.forVisionTasks(WASM_URL);
 
-        onProgress?.("Загрузка моделей...");
-        const [face, hand] = await Promise.all([
-          createLandmarker(visionMod.FaceLandmarker, fileset, FACE_MODEL, 1, "face"),
-          createLandmarker(visionMod.HandLandmarker, fileset, HAND_MODEL, 2, "hand")
-        ]);
-        faceLandmarker = face;
-        handLandmarker = hand;
+        setStatus("Загрузка модели...");
+        const modelPath = POSE_MODELS[quality] || POSE_MODELS.full;
+
+        const delegates = ["GPU", "CPU"];
+        let lastErr;
+        for (const delegate of delegates){
+          try {
+            poseLandmarker = await visionMod.PoseLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath: modelPath, delegate },
+              runningMode: "VIDEO",
+              numPoses: 1
+            });
+            modelQuality = quality;
+            return;
+          } catch(e){
+            lastErr = e;
+            console.warn(`Pose init failed with ${delegate}:`, e);
+          }
+        }
+        throw lastErr || new Error("Pose model init failed");
       })();
 
       try { await modelsPromise; }
       catch(e){ modelsPromise = null; throw e; }
     }
 
-    async function createLandmarker(Cls, fs, modelPath, num, label){
-      const delegates = ["GPU", "CPU"];
-      let lastErr;
-      for (const delegate of delegates){
-        try {
-          return await Cls.createFromOptions(fs, {
-            baseOptions: { modelAssetPath: modelPath, delegate },
-            runningMode: "VIDEO",
-            ...(label === "face" ? { numFaces: num } : { numHands: num })
-          });
-        } catch(e){
-          lastErr = e;
-          console.warn(`[${label}] init failed with ${delegate}, try next...`, e);
-        }
-      }
-      throw lastErr || new Error(`${label} init failed`);
-    }
-
-    /* ============== Главный цикл ============== */
+    /* =========================================================
+       10. ЦИКЛ ДЕТЕКЦИИ
+       ========================================================= */
     function loop(){
       if (!stream) return;
       rafId = requestAnimationFrame(loop);
@@ -489,136 +916,171 @@
       const t0 = performance.now();
 
       try {
-        const ctx = overlay.getContext("2d");
-        const w = video.videoWidth || 320;
-        const h = video.videoHeight || 240;
-        if (overlay.width !== w)  overlay.width  = w;
-        if (overlay.height !== h) overlay.height = h;
-        ctx.clearRect(0, 0, w, h);
+        const res = poseLandmarker.detectForVideo(video, now);
+        const pose = res.landmarks?.[0] || null;
 
-        // --- Лицо / взгляд ---
-        if (faceLandmarker){
-          const fRes = faceLandmarker.detectForVideo(video, now);
-          const lm = fRes.faceLandmarks?.[0];
-          if (lm){
-            statusFace.textContent = "Взгляд: захвачен";
-            statusFace.className = "badge ok";
-            const gp = getGazePoint(lm);
-            if (gp) updateGaze(1 - gp.x, gp.y);
-          } else {
-            statusFace.textContent = "Взгляд: нет лица";
-            statusFace.className = "badge warn";
-          }
+        if (pose){
+          lastPose = pose;
+          lastPoseTime = now;
+          setStatus("Захват: активен", "ok");
+          renderCharacter(pose);
+        } else {
+          // если давно не было — рисуем idle
+          if (now - lastPoseTime > 800) lastPose = null;
+          setStatus("Захват: нет позы", "warn");
+          renderCharacter(lastPose);
         }
-
-        // --- Руки ---
-        if (handLandmarker){
-          const hRes = handLandmarker.detectForVideo(video, now);
-          processHands(hRes.landmarks);
-
-          ctx.fillStyle = "#f59e0b";
-          for (const hand of (hRes.landmarks || [])){
-            for (const pt of hand){
-              ctx.beginPath();
-              ctx.arc(pt.x * w, pt.y * h, 3, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
+        hintEl.style.display = "none";
       } catch(e){
         console.warn("detect error", e);
       } finally {
         processing = false;
-        // Адаптивный шаг: не чаще 16 fps, но подстраивается под скорость устройства
-        const detectMs = performance.now() - t0;
-        frameTime = Math.max(60, Math.min(200, detectMs * 1.5));
+        const dur = performance.now() - t0;
+        frameTime = Math.max(50, Math.min(180, dur * 1.6));
       }
     }
 
-    /* ============== Камера ============== */
-    async function startHud(){
-      if (stream){ stopHud(); return; }
+    /* =========================================================
+       11. КАМЕРА
+       ========================================================= */
+    async function start(){
+      if (stream){ stop(); return; }
 
       startBtn.disabled = true;
       startBtn.textContent = "Запуск камеры...";
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "user",
-            width:  { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 30 }
-          },
+          video: { facingMode: "user", width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:30} },
           audio: false
         });
         video.srcObject = stream;
         await video.play();
 
-        // Показываем окошко камеры (opacity, НЕ display:none — чтобы поток не прерывался)
-        camBox.classList.add("show");
+        // Показываем камеру (по умолчанию large)
+        setCamState("large");
 
-        await ensureModels(msg => { startBtn.textContent = msg; });
+        await ensureModel(qualitySelect.value);
 
         startBtn.disabled = false;
         startBtn.classList.add("on");
-        startBtn.textContent = "HUD Активен (Выкл)";
-        showToast("J.A.R.V.I.S. HUD ГОТОВ");
+        startBtn.textContent = "■ Остановить захват";
+        setStatus("Захват: активен", "ok");
 
         lastTs = 0;
         processing = false;
-        frameTime = 60;
+        frameTime = 66;
+        lastPose = null;
         loop();
       } catch(err){
-        console.error("startHud error", err);
+        console.error(err);
         startBtn.disabled = false;
-        startBtn.textContent = "Включить HUD (Камера)";
-        if (stream){
-          stream.getTracks().forEach(t=>t.stop());
-          stream = null;
-        }
-        const reason =
-          err?.name === "NotAllowedError" ? "Нет доступа к камере" :
-          err?.name === "NotFoundError"   ? "Камера не найдена" :
-          "Ошибка запуска";
-        showToast(reason + " — нужен HTTPS + разрешение");
+        startBtn.textContent = "▶ Включить захват";
+        if (stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+        const name = err?.name;
+        const msg = name === "NotAllowedError" ? "Нет доступа к камере"
+                  : name === "NotFoundError"  ? "Камера не найдена"
+                  : "Ошибка запуска";
+        setStatus(msg, "warn");
+        alert(msg + "\n\nНужен HTTPS или localhost и разрешение на камеру.");
       }
     }
 
-    function stopHud(){
+    function stop(){
       if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
-      if (stream){
-        stream.getTracks().forEach(t=>t.stop());
-        stream = null;
-      }
+      if (stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
       video.srcObject = null;
       startBtn.classList.remove("on");
       startBtn.disabled = false;
-      startBtn.textContent = "Включить HUD (Камера)";
-      reticleEl.style.display = "none";
-      handLEl.style.display = "none";
-      handREl.style.display = "none";
-      statusFace.textContent = "Взгляд: ожидание";
-      statusFace.className = "badge";
-      statusHand.textContent = "Руки: ожидание";
-      statusHand.className = "badge";
-      resetHandState();
+      startBtn.textContent = "▶ Включить захват";
+      setStatus("Ожидание");
       processing = false;
+      lastPose = null;
+      // Отрисуем idle персонажа
+      renderCharacter(null);
+      hintEl.style.display = "";
     }
 
-    /* ============== Подключение ============== */
-    startBtn.addEventListener("click", startHud);
-    document.getElementById("previewBtn").addEventListener("click",
-      ()=>camBox.classList.toggle("show"));
-    document.getElementById("expandBtn").addEventListener("click",
-      ()=>hudGrid.classList.toggle("expanded"));
-    extBtn.addEventListener("click", ()=>{
-      const app = APPS[curIdx];
-      if (app?.url) window.open(app.url, "_blank", "noopener,noreferrer");
+    function setCamState(state){
+      camState = state;
+      camBox.classList.remove("hidden","small","large","full");
+      if (state !== "hidden") camBox.classList.add(state);
+      else camBox.classList.add("hidden");
+    }
+
+    /* =========================================================
+       12. UI
+       ========================================================= */
+    function buildChips(){
+      charChips.replaceChildren();
+      CHARACTERS.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (ch.id === currentChar.id ? " active" : "");
+        btn.dataset.charId = ch.id;
+        const emo = document.createElement("span");
+        emo.className = "emo";
+        emo.textContent = ch.emoji;
+        const nm = document.createElement("span");
+        nm.textContent = ch.name;
+        btn.append(emo, nm);
+        btn.addEventListener("click", ()=>{
+          currentChar = CHARACTERS.find(c=>c.id===ch.id) || CHARACTERS[0];
+          [...charChips.children].forEach(x =>
+            x.classList.toggle("active", x.dataset.charId === currentChar.id));
+        });
+        charChips.appendChild(btn);
+      });
+    }
+
+    /* =========================================================
+       13. СОБЫТИЯ
+       ========================================================= */
+    startBtn.addEventListener("click", start);
+
+    qualitySelect.addEventListener("change", async ()=>{
+      if (!stream) return;
+      try {
+        startBtn.disabled = true;
+        startBtn.textContent = "Смена модели...";
+        await ensureModel(qualitySelect.value);
+        startBtn.disabled = false;
+        startBtn.textContent = "■ Остановить захват";
+      } catch(e){
+        console.error(e);
+        startBtn.disabled = false;
+        startBtn.textContent = "■ Остановить захват";
+        alert("Не удалось загрузить модель " + qualitySelect.value);
+      }
     });
 
-    renderSidebar();
-    openApp(0);
+    mirrorBtn.addEventListener("click", ()=>{
+      mirror = !mirror;
+      mirrorBtn.classList.toggle("on", mirror);
+      // Перерисовать сразу
+      renderCharacter(lastPose);
+    });
+
+    skelBtn.addEventListener("click", ()=>{
+      showSkeleton = !showSkeleton;
+      skelBtn.classList.toggle("on", showSkeleton);
+      renderCharacter(lastPose);
+    });
+
+    camSizeBtn.addEventListener("click", ()=>{
+      // Цикл: hidden → small → large → full → hidden
+      const order = ["hidden","small","large","full"];
+      const idx = order.indexOf(camState);
+      setCamState(order[(idx + 1) % order.length]);
+    });
+
+    window.addEventListener("resize", ()=>renderCharacter(lastPose));
+
+    /* =========================================================
+       14. СТАРТ
+       ========================================================= */
+    resizeCanvas();
+    buildChips();
+    renderCharacter(null);      // рисуем idle-персонажа до запуска
   </script>
 </body>
 </html>
